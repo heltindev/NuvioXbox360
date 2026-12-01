@@ -2,7 +2,7 @@
 
 Experimental native client for Xbox 360 RGH/JTAG. Current release: **v0.1.0-alpha.3 / UI8.1**.
 
-**Video playback remains unresolved.** The development branch now includes experimental source-selection, HTTP, diagnostics and search changes; see the [playback follow-up](docs/PLAYBACK-FOLLOWUP.md). Published alpha.3 build and test results do not validate this newer snapshot.
+**Video playback remains unresolved.** The development branch now includes experimental source-selection, HTTP, multi-path diagnostics, experimental torrent connection racing and search changes; see the [playback follow-up](docs/PLAYBACK-FOLLOWUP.md). Published alpha.3 build and test results do not validate this newer snapshot.
 
 ## Download and install
 

@@ -19,8 +19,9 @@ The Xbox project already includes an experimental native BitTorrent client. The 
 - [x] Compare the PC and Xbox handling of `infoHash`, `clientResolve.infoHash`, `fileIdx` and magnets in `url`/`externalUrl` (static audit only).
 - [ ] Complete the latest desktop contract comparison for default trackers and filename handling.
 - [ ] Run the native torrent tests and full XDK build for the current local source snapshot.
+- [x] Implement experimental parallel TCP connection attempts and expanded tracker discovery; controlled Windows torrent fixtures passed.
 - [ ] Validate tracker/DHT peer discovery and metadata retrieval with authorized test sources on hardware.
-- [ ] Test continuous reads, failure recovery and episode selection in multi-file torrents.
+- [ ] Test continuous reads, failure recovery and episode selection in multi-file torrents on Xbox; improve multi-peer piece scheduling and buffering.
 - [ ] Measure memory use, buffering and behavior with few peers.
 
 Debrid is optional. The Windows x64 DLL cannot run on Xbox; a native client already exists and does not need to be started from scratch.

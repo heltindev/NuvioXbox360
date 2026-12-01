@@ -1,4 +1,4 @@
-﻿#include <xtl.h>
+#include <xtl.h>
 #include <winsockx.h>
 #include <stdio.h>
 #include <stdarg.h>
@@ -9,6 +9,8 @@ namespace
     char             g_path[MAX_PATH] = "";
     CRITICAL_SECTION g_lock;
     SOCKET           g_udp = INVALID_SOCKET;
+    char             g_mirror[4][MAX_PATH];
+    int              g_mirrorCount = 0;
     sockaddr_in      g_remote;
 }
 
@@ -19,6 +21,18 @@ void Log::Open( const char* path )
     FILE* f = fopen( g_path, "w" );   // truncate the previous run's log
     if( f )
         fclose( f );
+}
+
+bool Log::AddMirror( const char* path )
+{
+    if( g_mirrorCount >= 4 || !path || !path[0] )
+        return false;
+    FILE* f = fopen( path, "w" );
+    if( !f )
+        return false;
+    fclose( f );
+    strcpy_s( g_mirror[g_mirrorCount++], path );
+    return true;
 }
 
 void Log::Write( const char* fmt, ... )
@@ -44,6 +58,15 @@ void Log::Write( const char* fmt, ... )
         {
             fputs( line, f );
             fclose( f );
+        }
+        for( int m = 0; m < g_mirrorCount; ++m )
+        {
+            FILE* mf = fopen( g_mirror[m], "a" );
+            if( mf )
+            {
+                fputs( line, mf );
+                fclose( mf );
+            }
         }
         LeaveCriticalSection( &g_lock );
     }

@@ -1546,6 +1546,10 @@ static void OpenErrorLog() {
         std::fclose(probe);
         Log::Open(kLogPaths[i]);
         Log::Write("NUVIO Xbox UI8.1 - 01.12.2026 | log: %s",kLogPaths[i]);
+        // Extra copies so the log can be pulled with a pen drive or from the hard disk.
+        static const char *const kMirrors[]={"usb0:\\errores.txt","usb:\\errores.txt","hdd:\\errores.txt","hdd1:\\errores.txt","e:\\errores.txt"};
+        for(int m=0;m<5;++m)
+            if(Log::AddMirror(kMirrors[m]))Log::Write("log copy: %s",kMirrors[m]);
         return;
     }
 }

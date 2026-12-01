@@ -1175,8 +1175,9 @@ void FFPlayer::Update()
         EnterCriticalSection( &m_lock );
         size_t vq = m_videoQ.items.size(), aq = m_audioQ.items.size();
         LeaveCriticalSection( &m_lock );
-        Log::Write( "Stats: pos %.1f, decoded %ld, shown %ld, dropped %ld, B-skip episodes %ld, queues v%u a%u",
-                    Position(), m_decoded, m_shown, m_dropped, m_catchups, (unsigned)vq, (unsigned)aq );
+        Log::Write( "Stats: pos %.1f, decoded %ld, shown %ld, dropped %ld, B-skip episodes %ld, queues v%u a%u | read %I64d bytes | %s",
+                    Position(), m_decoded, m_shown, m_dropped, m_catchups, (unsigned)vq, (unsigned)aq,
+                    (__int64)m_bytesRead, m_torrent ? m_torrent->Status() : "stream" );
     }
 }
 
