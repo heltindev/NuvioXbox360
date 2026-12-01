@@ -1,78 +1,78 @@
 # Checklist — NuvioXbox360
 
-Atualizado em 01/12/2026. A falha de carregamento dos vídeos continua em investigação.
+Updated December 1, 2026. The video-loading failure remains under investigation.
 
-O projeto já tem cliente BitTorrent nativo experimental. O build local mais novo
-habilita o arquivo de diagnóstico; essas alterações ainda não estão na release
-alpha.3. A decompilação do PC é parcial e o decoder GPU ainda não foi integrado.
+The Xbox project already includes an experimental native BitTorrent client. The newer local build reportedly enables diagnostic logging; these changes are not part of the alpha.3 release. Desktop decompilation remains partial and the GPU decoder is not integrated.
 
-## 1. Prioridade: descobrir por que o vídeo não abre
+## 1. Priority: investigate video-loading failure
 
-- [ ] Testar o XEX local no console com um arquivo H.264 até 720p e áudio AAC.
-- [ ] Reproduzir uma falha e conferir o `errores.txt` antes de reabrir o app, pois ele é recriado na inicialização.
-- [ ] Identificar a etapa da falha: DNS/TLS, HTTP, peers/metadados, demuxer, decoder ou saída de áudio/vídeo.
-- [ ] Revisar os logs para impedir exposição de tokens, cabeçalhos privados e URLs completas, inclusive nas mensagens de erro.
-- [ ] Corrigir a causa confirmada e repetir os testes de arquivo local, HTTP e torrent.
-- [ ] Validar cancelamento, pausa, busca e sincronização de áudio/vídeo no console.
+- [ ] Test the local XEX on physical hardware with an authorized H.264 sample up to 720p and AAC audio.
+- [ ] Reproduce the failure and copy `errores.txt` before restarting the application (the file is recreated at startup).
+- [ ] Identify the failing stage: DNS/TLS, HTTP, peers/metadata, demuxer, decoder or audio/video output.
+- [ ] Audit logs and redact tokens, private headers and full private URLs, including error messages.
+- [ ] Fix the confirmed cause and repeat local-file, HTTP and torrent tests.
+- [ ] Validate cancellation, pause, seeking and A/V synchronization on hardware.
 
-## 2. Torrentio e BitTorrent nativo
+## 2. Torrentio and native BitTorrent
 
-- [ ] Comparar os contratos do PC com o tratamento atual de `infoHash`, `fileIdx`, nome do arquivo e trackers.
-- [ ] Validar descoberta de peers por trackers/DHT e recuperação de metadados com fontes de teste autorizadas.
-- [ ] Testar leitura contínua, recuperação de falhas e seleção de episódios em torrents com vários arquivos.
-- [ ] Medir uso de memória, buffering e comportamento com poucos peers.
+- [x] Locate the experimental native client in `VisualStudio2010/src/NuvioTorrent.cpp` and tests in `VisualStudio2010/tests/NuvioTorrentTests.cpp`.
+- [x] Compare the PC and Xbox handling of `infoHash`, `clientResolve.infoHash`, `fileIdx` and magnets in `url`/`externalUrl` (static audit only).
+- [ ] Complete the latest desktop contract comparison for default trackers and filename handling.
+- [ ] Run the native torrent tests and full XDK build for the current local source snapshot.
+- [ ] Validate tracker/DHT peer discovery and metadata retrieval with authorized test sources on hardware.
+- [ ] Test continuous reads, failure recovery and episode selection in multi-file torrents.
+- [ ] Measure memory use, buffering and behavior with few peers.
 
-Debrid é uma alternativa opcional. Não é necessário começar um motor do zero;
-a DLL Windows x64 do PC não roda no Xbox.
+Debrid is optional. The Windows x64 DLL cannot run on Xbox; a native client already exists and does not need to be started from scratch.
 
-## 3. Decoder H.264 por GPU — experimental
+## 3. Experimental GPU H.264 decoder
 
-- [ ] Preparar uma integração isolada usando o código do TubeBox360 como referência, preservando créditos e licenças.
-- [ ] Manter o FFmpeg para demuxar MP4/MKV e adaptar os pacotes H.264 para Annex B, com SPS/PPS e timestamps.
-- [ ] Integrar XAV, desenho dos frames, filas, threads e encerramento sem conflitar com a interface.
-- [ ] Verificar a dependência da versão do componente de vídeo do dashboard e a recuperação de travamentos.
-- [ ] Validar primeiro 720p e depois 1080p, medindo memória, fluidez e sincronização; manter o caminho por software.
-- [ ] Alterar o bloqueio de 1080p somente após comprovar suporte no console.
+- [ ] Prepare isolated integration using TubeBox360 as a reference, preserving credits and licenses.
+- [ ] Keep FFmpeg for MP4/MKV demuxing and adapt H.264 packets to Annex B with SPS/PPS and timestamps.
+- [ ] Integrate XAV, frame rendering, queues, threads and shutdown without interfering with the UI.
+- [ ] Check dashboard video-component version dependencies and recovery from hangs.
+- [ ] Validate 720p first, then 1080p; measure memory, smoothness and A/V sync while retaining software fallback.
+- [ ] Relax the 1080p restriction only after hardware validation.
 
-Essa integração não acrescenta HEVC, AV1, DRM ou vídeo de 10 bits.
+This integration does not add HEVC, AV1, DRM or 10-bit video.
 
-## 4. Áudio, formatos e rede
+## 4. Audio, formats and network
 
-- [ ] Habilitar e testar o decoder Vorbis no FFmpeg/XDK.
-- [ ] Portar um decoder Opus compatível ou atualizar o FFmpeg com os ajustes necessários.
-- [ ] Validar filtros dos addons para H.264 até 720p ou configurar o conversor externo para fontes incompatíveis.
-- [ ] Testar a conversão de fontes reais e magnets por um TorrServer configurado, incluindo arquivos longos.
-- [ ] Investigar provedores que exigem TLS 1.3 e adaptar uma biblioteca compatível. O port mbedTLS 2.28.8 do TubeBox360 continua em TLS 1.2.
+- [ ] Enable and test Vorbis in FFmpeg/XDK.
+- [ ] Port a compatible Opus decoder or update FFmpeg with required adaptations.
+- [ ] Validate add-on filters for H.264 up to 720p or configure the external converter for incompatible sources.
+- [ ] Test real authorized sources and magnets through a configured TorrServer, including long files.
+- [ ] Investigate providers requiring TLS 1.3; the TubeBox360 mbedTLS 2.28.8 port remains limited to TLS 1.2.
 
-Detalhes em [compatibilidade de reprodução](PLAYBACK-CHECKLIST.md) e
-[conversão no PC](TRANSCODING.md).
+See [playback compatibility](PLAYBACK-CHECKLIST.md) and [PC conversion](TRANSCODING.md).
 
-## 5. Código decompilado do PC
+## 5. Desktop recovery
 
-- [ ] Recuperar ou conferir pelo bytecode os 60 métodos com falha em 42 arquivos, principalmente `P2pStreamingEngine.startStreamLocked`.
-- [ ] Revisar os 435 arquivos com avisos de fluxo não totalmente reconstruído, priorizando os módulos usados no port.
-- [ ] Separar cores reais das máscaras internas do Compose na paleta extraída.
-- [ ] Usar os métodos recuperados, tokens e rotas como referência e validar cada adaptação nativa.
+- [x] Identify 60 CFR failure markers across 42 files and 435 files with incomplete control-flow warnings.
+- [x] Locate the failed `P2pStreamingEngine.startStreamLocked` method and recover an alternative decompiler output using Vineflower 1.10.1.
+- [x] Regenerate all 42 affected files locally with no explicit decompilation-failure markers.
+- [ ] Verify recovered methods against bytecode; adapt mixed Kotlin/Java output and validate compilation.
+- [ ] Review the 435 files with control-flow warnings, prioritizing modules relevant to the port.
+- [ ] Separate real theme colors from internal Compose bit masks.
+- [ ] Use recovered contracts, tokens and routes as reference and validate each native adaptation.
 
-Esses números vêm da verificação local atual. Os arquivos Java e a instalação
-do PC continuam fora da publicação. A lógica interna da DLL não foi decompilada.
+See [desktop recovery audit](DESKTOP-REVERSE-ENGINEERING.md). Recovered desktop files, runtime and native DLL remain local and are not published. No complete source recovery or successful recompilation is claimed.
 
-## 6. Interface e recursos pendentes
+## 6. UI and remaining features
 
-- [ ] Aproximar as demais telas do visual do PC, adaptando layout e foco ao controle e à resolução do Xbox.
-- [ ] Testar QR login, troca de conta/perfil e busca com addons reais no console.
-- [ ] Implementar e validar legendas e seleção de faixas de áudio.
-- [ ] Completar o desbloqueio de perfis protegidos por PIN.
-- [ ] Persistir o cache de catálogo/imagens entre sessões, respeitando a troca de conta e perfil.
-- [ ] Implementar as opções de configurações atualmente desativadas ou manter indicação clara de indisponibilidade.
+- [ ] Adapt remaining desktop screens to Xbox controller focus and display resolution.
+- [ ] Test QR login, account/profile switching and search with real add-ons on hardware.
+- [ ] Implement and validate subtitles and audio track selection.
+- [ ] Complete PIN-protected profile unlocking.
+- [ ] Persist catalog/image cache across sessions while respecting account/profile changes.
+- [ ] Implement currently disabled settings or clearly indicate their availability.
 
-## 7. Validação e próxima entrega
+## 7. Validation and next delivery
 
-- [ ] Medir RAM, taxa de quadros, buffering, estabilidade e sincronização durante reprodução prolongada.
-- [ ] Dar ao próximo build uma identificação diferente para distingui-lo da alpha.3.
-- [ ] Rodar os testes afetados e o build completo com as bibliotecas atualizadas e auditoria Xenon.
-- [ ] Sincronizar os fontes locais de diagnóstico/player com o GitHub e publicar XEX, fontes, notas e hashes correspondentes.
-- [ ] Atualizar a checklist conforme houver evidência de implementação e testes.
+- [ ] Measure RAM, frame rate, buffering, stability and A/V sync during prolonged playback.
+- [ ] Give the next build a distinct identifier from alpha.3.
+- [ ] Run affected tests and full build with updated libraries and Xenon audit.
+- [ ] Review and synchronize local diagnostic/player changes; publish matching XEX, source, notes and hashes only after validation.
+- [ ] Update this checklist with implementation and test evidence.
 
-Um build aprovado não comprova reprodução no console. Acompanhe a
-[falha de reprodução #4](https://github.com/heltindev/NuvioXbox360/issues/4).
+A successful build does not establish console playback. Track [playback issue #4](https://github.com/heltindev/NuvioXbox360/issues/4).

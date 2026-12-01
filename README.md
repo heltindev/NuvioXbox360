@@ -22,10 +22,10 @@ Build marker: `Xbox UI8.1 - 01.12.2026`. For testing, prefer **H.264 up to 720p 
 - [ ] Test QR login, account switching, search and controller navigation on hardware.
 - [ ] Complete subtitle support and PIN-protected profiles.
 - [ ] Persist catalog/image caches and measure memory use, long playback, seeking and A/V sync.
-- [ ] Complete recovery of the remaining desktop methods and adapt screens/flows.
+- [ ] Review the 42 desktop files recovered with Vineflower, verify ambiguous control flow and adapt screens/flows.
 - [ ] Integrate and validate an experimental GPU H.264 decoder.
 
-[Detailed checklist](docs/CHECKLIST.md) · [Known issues](docs/KNOWN_ISSUES.md) · [Playback issue #4](https://github.com/heltindev/NuvioXbox360/issues/4)
+[Desktop protocol and recovery audit](docs/DESKTOP-REVERSE-ENGINEERING.md) · [Detailed checklist](docs/CHECKLIST.md) · [Known issues](docs/KNOWN_ISSUES.md) · [Playback issue #4](https://github.com/heltindev/NuvioXbox360/issues/4)
 
 ## Build
 
