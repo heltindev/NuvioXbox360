@@ -90,6 +90,22 @@ namespace
         return w;
     }
 
+    // Host (and port) only: enough to tell a TLS/DNS problem from a bad file, while
+    // keeping private paths, query strings and tokens out of errores.txt.
+    std::string HostOf( const std::string& url )
+    {
+        size_t begin = url.find( "://" );
+        if( begin == std::string::npos )
+            return "(local)";
+        begin += 3;
+        size_t end = url.find_first_of( "/?#", begin );
+        std::string host = url.substr( begin, end == std::string::npos ? std::string::npos : end - begin );
+        size_t at = host.rfind( '@' );
+        if( at != std::string::npos )
+            host.erase( 0, at + 1 );
+        return host.substr( 0, 80 );
+    }
+
     void FFmpegLog( const char* line )
     {
         std::string s( line );
@@ -215,6 +231,13 @@ void FFPlayer::Open( const std::vector<std::string>& urls, const std::vector<std
                      const std::string& headers, double startSeconds, double timeOffset, double durationHint, const std::string& prepareBody )
 {
     Stop();
+    {
+        MEMORYSTATUS mem;
+        GlobalMemoryStatus( &mem );
+        Log::Write( "Player open: %u source(s), first host %s, start %.1f s, free RAM %lu MB",
+                    (unsigned)urls.size(), urls.empty() ? "(none)" : HostOf( urls[0] ).c_str(),
+                    startSeconds, (unsigned long)( mem.dwAvailPhys / ( 1024 * 1024 ) ) );
+    }
     m_timeOffset = timeOffset;
     m_urls = urls;
     m_labels = labels;
@@ -222,7 +245,9 @@ void FFPlayer::Open( const std::vector<std::string>& urls, const std::vector<std
     m_prepareBody=prepareBody;m_preparingConversion=prepareBody.empty()?0:1;
     m_startSeconds = startSeconds;
     m_current = 0;
+    EnterCriticalSection( &m_lock );
     m_error.clear();
+    LeaveCriticalSection( &m_lock );
     m_info.clear();
     m_quit = m_seekRequest = m_flushing = m_decodersParked = 0;
     m_opened = m_ended = m_audioStarted = 0;
@@ -255,6 +280,7 @@ void FFPlayer::Open( const std::vector<std::string>& urls, const std::vector<std
     m_threads[0] = StartThread( DemuxThread, this, DEMUX_CPU );
     if(!m_threads[0]) {
         m_error="Falha ao criar thread de abertura do video.";
+        Log::Write( "Playback failed: %s", m_error.c_str() );
         m_active=false;
     }
 }
@@ -448,7 +474,10 @@ bool FFPlayer::OpenStream( std::string& error )
     }
     if( !opened )
     {
-        Log::Write( "Player source %u failed: %s", (unsigned)m_current, error.c_str() );
+        Log::Write( "Player source %u failed (host %s): %s", (unsigned)m_current,
+                    HostOf( m_urls[m_current] ).c_str(), error.empty() ? "(no detail)" : error.c_str() );
+        if( error.empty() )
+            error = "Nao foi possivel conectar ao servidor do video. Verifique a internet ou tente outro link.";
         return false;
     }
     m_preparingConversion=0;
@@ -523,7 +552,9 @@ bool FFPlayer::OpenMedia( std::string& error )
                 error = "Codec ausente no decoder: tente H.264/AVC, Xvid, MPEG-2 ou WMV ate 720p.";
             else if( error == "No video in this file" )
                 error = "Codec de video nao reconhecido. Escolha outro link H.264/AVC ate 720p.";
-            Log::Write( "Player source %u: %s", (unsigned)m_current, err );
+            Log::Write( "Player source %u: demuxer/decoder open failed after %lu ms: %s (read %I64d bytes, size %I64d)",
+                        (unsigned)m_current, (unsigned long)( GetTickCount() - start ),
+                        err[0] ? err : "(no detail)", (__int64)m_bytesRead, m_streamSize );
             continue;
         }
 
@@ -536,8 +567,8 @@ bool FFPlayer::OpenMedia( std::string& error )
             fg_close(m_media);m_media=NULL;return false;
         }
         if(info.width>1280 || info.height>720) {
-            error="Resolucao acima do limite: escolha um video de ate 1280x720.";
-            fg_close(m_media);m_media=NULL;return false;
+            // Test build: no resolution cap. The software decoder may be slow above 720p.
+            Log::Write("Player source %u: %dx%d is above 720p; trying anyway", (unsigned)m_current, info.width, info.height);
         }
         if( info.duration > 0 && m_timeOffset == 0 )
             m_duration = info.duration;
@@ -688,7 +719,11 @@ void FFPlayer::DemuxLoop()
     std::string err;
     if( !OpenMedia( err ) )
     {
-        m_error = err.empty() ? "Could not open the video" : err;
+        // m_error is read by the render thread; publish it under the lock, then flag the end.
+        Log::Write( "Open failed: %s", err.empty() ? "(no detail from source)" : err.c_str() );
+        EnterCriticalSection( &m_lock );
+        m_error = err.empty() ? "Nao foi possivel abrir o video (a fonte nao respondeu)." : err;
+        LeaveCriticalSection( &m_lock );
         InterlockedExchange( &m_ended, 1 );
         return;
     }
@@ -1101,7 +1136,14 @@ void FFPlayer::Update()
         Stop();return;
     }
 
-    if( m_ended && !m_opened && !m_error.empty() )
+    bool openFailed = false;
+    if( m_ended && !m_opened )
+    {
+        EnterCriticalSection( &m_lock );   // the demux thread writes m_error under this lock
+        openFailed = !m_error.empty();
+        LeaveCriticalSection( &m_lock );
+    }
+    if( openFailed )
     {
         Log::Write( "Playback failed: %s", m_error.c_str() );
         Stop();

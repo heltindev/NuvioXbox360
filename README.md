@@ -2,7 +2,7 @@
 
 Experimental native client for Xbox 360 RGH/JTAG. Current release: **v0.1.0-alpha.3 / UI8.1**.
 
-**Video playback still has an unresolved loading failure.** Builds and host tests pass; full playback on a physical console is unverified.
+**Video playback remains unresolved.** The development branch now includes experimental source-selection, HTTP, diagnostics and search changes; see the [playback follow-up](docs/PLAYBACK-FOLLOWUP.md). Published alpha.3 build and test results do not validate this newer snapshot.
 
 ## Download and install
 
@@ -10,7 +10,7 @@ Experimental native client for Xbox 360 RGH/JTAG. Current release: **v0.1.0-alph
 2. Copy it to a writable USB/HDD folder and launch it through Aurora or XeXMenu.
 3. Sign in through the official QR flow and select a profile.
 
-Build marker: `Xbox UI8.1 - 01.12.2026`. For testing, prefer **H.264 up to 720p with AAC stereo**. Higher resolutions and HEVC require the optional [PC converter](docs/TRANSCODING.md).
+Build marker: `Xbox UI8.1 - 01.12.2026`. For testing, prefer **H.264 up to 720p with AAC stereo**. Higher resolutions can now be attempted in the experimental source snapshot but are unverified; HEVC still requires the optional [PC converter](docs/TRANSCODING.md).
 
 ## Remaining work
 

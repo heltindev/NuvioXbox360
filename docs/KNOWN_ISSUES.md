@@ -11,7 +11,7 @@ is still unconfirmed.
 The maintainer reports that opening a video still produces an error and does
 not load the video. **This remains unresolved.** Track it in
 [issue #4](https://github.com/heltindev/NuvioXbox360/issues/4).
-The latest exact message, source and platform have not been supplied, so the
+The newer maintainer diagnostics identified compatibility rejection, metadata failure and a player resolution cap; see [follow-up](PLAYBACK-FOLLOWUP.md). The remaining end-to-end
 root cause has not been isolated.
 
 Earlier reports included TCP peer `ut_metadata` failures, stalled preparation
@@ -33,7 +33,7 @@ real account switching still need device testing.
 
 | Area | Limitation |
 | --- | --- |
-| Native video | Up to 1280×720; no native HEVC/H.265, AV1, DRM, 1080p or 4K |
+| Native video | 720p recommended; experimental source removes the resolution cap but 1080p/4K are unverified; no native HEVC/H.265, AV1 or DRM |
 | Torrent | v1/SHA-1 TCP without protocol encryption; no uTP, v2-only, IPv6 or full swarm support |
 | Metadata | Requires reachable compatible peers; verified metadata does not guarantee video playback |
 | Profiles | PIN-protected profiles cannot be unlocked |

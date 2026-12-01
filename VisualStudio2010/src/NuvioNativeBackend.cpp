@@ -26,6 +26,14 @@
 
 #include "qrcodegen.h"
 
+// errores.txt logging; host-side unit tests do not link the Xbox log library.
+#ifdef NUVIO_BACKEND_TEST
+#define NUVIO_LOG(...) ((void)0)
+#else
+#include "Log.h"
+#define NUVIO_LOG Log::Write
+#endif
+
 #include <xtl.h>
 #include <cstdio>
 #include <ctime>
@@ -97,6 +105,7 @@ static std::string Image(const std::string &url, int width, int height, bool rou
 static void Error(const std::string& reason) {
     // Error messages never contain authentication tokens or API headers.
     s_error = reason.substr(0, 125);
+    NUVIO_LOG("Nuvio error: %s", s_error.c_str());
 }
 
 static bool ReturnBody(const std::string &body, int maxBody, NuvioHttpData *out) {
@@ -653,7 +662,7 @@ static StreamCompat StreamSupportHint(const picojson::value &stream) {
     const std::string depthText=StreamText(depth);
     if((depth.is<double>()&&depth.get<double>()>8)||
        depthText=="10"||depthText=="12"||depthText=="16")
-        return StreamCompatImpl::Make(STREAM_UNSUPPORTED,"Video acima de 8-bit");
+        return StreamCompatImpl::Block("Video acima de 8-bit");
     return result;
 }
 static bool UnsupportedVideo(const picojson::value &stream) {
@@ -761,7 +770,17 @@ static std::string Sources(const std::string &id, int episode) {
 
 static bool HttpJson(const std::string &url, picojson::value &v) {
     const Http::Response r = Http::Get(url, "User-Agent: NUVIO/0.7\r\nAccept: application/json\r\n", 14000);
-    if (r.status != 200) { Error("Movie catalog is unavailable over HTTPS"); return false; }
+    if (r.status != 200) {
+        // Host only: addon URLs may carry private keys in the path or query string.
+        const size_t hostBegin = url.find("://");
+        std::string host = hostBegin == std::string::npos ? std::string("?") : url.substr(hostBegin + 3);
+        host = host.substr(0, host.find_first_of("/?#"));
+        const size_t at = host.rfind('@'); if(at != std::string::npos) host.erase(0, at + 1);
+        NUVIO_LOG("Addon HTTP failure: host=%s status=%d", host.c_str(), r.status); // omit potentially private error detail
+            /* error detail intentionally omitted */
+        Error("Movie catalog is unavailable over HTTPS");
+        return false;
+    }
     return Parse(r.body, v);
 }
 

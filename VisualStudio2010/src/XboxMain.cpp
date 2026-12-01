@@ -21,6 +21,7 @@
 #include <string>
 #include "NuvioNetwork.h"
 #include "NuvioNativeBackend.h"
+#include "Log.h"
 
 enum {
     SCREEN_WIDTH = 1280,
@@ -33,6 +34,7 @@ static const char *kP2PConfigFile = "game:\\nuvio_p2p.cfg";
 static bool g_p2pEnabled = true;
 static bool g_hideTorrentStats = false;
 static bool g_playingTorrent = false;
+static std::string g_playerTitle; // source name shown in the player header, like the desktop app
 static void LoadP2PSettings() {
     std::FILE *file=std::fopen(kP2PConfigFile,"rb");
     if(!file)return;
@@ -569,10 +571,10 @@ static void DrawTextBox(NuvioGraphics &g, float x, float y, float w, float h,
     }
 }
 
-static void DrawKeyboard(NuvioGraphics &g, const NuvioState &s, float y0) {
+static void DrawKeyboard(NuvioGraphics &g, const NuvioState &s, float y0, float xLeft = -1.0f) {
     const float keyW = 78, keyH = 52, gap = 8;
     const float totalW = NUVIO_KEY_COLS * keyW + (NUVIO_KEY_COLS - 1) * gap;
-    const float x0 = (SCREEN_WIDTH - totalW) / 2;
+    const float x0 = xLeft >= 0.0f ? xLeft : (SCREEN_WIDTH - totalW) / 2;
 
     for (int r = 0; r < NUVIO_KEY_ROWS; ++r) {
         for (int c = 0; c < NUVIO_KEY_COLS; ++c) {
@@ -843,38 +845,52 @@ static void DrawSearchScreen(NuvioGraphics &g, const NuvioState &state, bool onl
     DrawGradientBackground(g);
     DrawUserBadge(g, state, online);
 
-    g.Text(110, 40, 36, "Busca", TEXT_WHITE);
+    // Same content column as the poster rows (x 112..1092) so everything lines up.
+    const float left = 112, width = 980;
+    g.Text(left, 34, 36, "Busca", TEXT_WHITE);
+    g.Text(left, 82, 18, "Filmes e series de todos os addons instalados", TEXT_MUTED);
 
-    float boxX = 110;
-    float boxY = 110;
-    float boxW = 600;
-    float boxH = 56;
-
-    g.RoundedRect(boxX, boxY, boxW, boxH, 10, state.searchActive ? BG_HOVER : BG_CARD);
-    if (state.searchActive) {
-        g.RoundedRect(boxX - 2, boxY - 2, boxW + 4, boxH + 4, 12, FOCUS_BLUE);
-        g.RoundedRect(boxX, boxY, boxW, boxH, 10, BG_HOVER);
-    }
-
-    g.Icon(2, boxX + 16, boxY + 4, 48, state.searchActive ? TEXT_WHITE : TEXT_MUTED);
+    const bool active = state.searchActive;
+    const float boxX = left, boxY = 116, boxW = width, boxH = 60;
+    if (active) g.RoundedRect(boxX - 2, boxY - 2, boxW + 4, boxH + 4, 16, FOCUS_BLUE);
+    else g.RoundedRect(boxX - 1, boxY - 1, boxW + 2, boxH + 2, 15, Color(70, 70, 78));
+    g.RoundedRect(boxX, boxY, boxW, boxH, 14, active ? BG_HOVER : BG_CARD);
+    g.Icon(2, boxX + 16, boxY + 6, 48, active ? TEXT_WHITE : TEXT_MUTED);
 
     // Editing uses textBuffer; searchQuery is the last submitted query.
-    // DrawTextBox scrolls long input so the latest typed letters stay visible.
-    if(state.searchActive)DrawTextBox(g,boxX+68,boxY,boxW-68,boxH,
-        state.textBuffer,"Buscar filmes e series...");
-    else g.Text(boxX+72,boxY+12,22,state.searchQuery,TEXT_WHITE,boxW-92);
+    const char *text = active ? state.textBuffer : state.searchQuery;
+    const float textX = boxX + 78, textMax = boxW - 78 - 24;
+    const char *shown = text;
+    while (*shown && g.MeasureText(24, shown) > textMax) ++shown;
+    if (*shown) g.Text(textX, boxY + boxH / 2 - 15, 24, shown, TEXT_WHITE);
+    else g.Text(textX, boxY + boxH / 2 - 15, 24, "Buscar filmes e series...", TEXT_DIM);
+    if (active && (GetTickCount() / 500) % 2 == 0) {
+        const float cx = textX + (*shown ? g.MeasureText(24, shown) : 0.0f);
+        g.Rect(cx + 2, boxY + 12, 2, boxH - 24, TEXT_WHITE);
+    }
 
-    if (state.searchActive) DrawKeyboard(g, state, 205);
-    else if(g_catalogLoading)g.Text(110,220,24,"Pesquisando filmes e series...",TEXT_MUTED);
-    else if (g_catalog.railCount) {
+    if (active) {
+        const float kbW = NUVIO_KEY_COLS * 78.0f + (NUVIO_KEY_COLS - 1) * 8.0f;
+        DrawKeyboard(g, state, 200, left + (width - kbW) / 2);
+    } else if (g_catalogLoading) {
+        g.RoundedRect(left, 215, width, 110, 16, BG_CARD);
+        DrawCentered(g, left + width / 2, 252, 24, "Pesquisando filmes e series...", TEXT_MUTED);
+    } else if (g_catalog.railCount) {
         const int r = state.selectedRow < g_catalog.railCount ? state.selectedRow : 0;
         const NuvioCatalogRail &rail = g_catalog.rails[r];
-        DrawRowSection(g, g_catalog, state, r, rail.name, rail.start, rail.count, 245);
-    } else g.Text(110, 220, 24, g_catalogLoading ? "Searching addons..." : "No search results", TEXT_MUTED);
+        char header[160];
+        std::sprintf(header, "Resultados para \"%.100s\"", state.searchQuery);
+        g.Text(left, 206, 20, header, TEXT_MUTED, width);
+        DrawRowSection(g, g_catalog, state, r, rail.name, rail.start, rail.count, 272);
+    } else {
+        g.RoundedRect(left, 215, width, 130, 16, BG_CARD);
+        DrawCentered(g, left + width / 2, 246, 26, "Nenhum resultado", TEXT_WHITE);
+        DrawCentered(g, left + width / 2, 288, 18, "Pressione B para editar a busca ou tente outro termo", TEXT_MUTED);
+    }
     DrawStatusLine(g, 642);
-    DrawControllerFooter(g,110,681,state.searchActive ? "A: Key   X: Delete   Y: Space   Start: Search   B: Back" : "A: Details   B: Edit search   X: Refresh");
+    DrawControllerFooter(g, 110, 681, active ? "A: Tecla   X: Apagar   Y: Espaco   Start: Buscar   B: Voltar"
+                                             : "A: Detalhes   B: Editar busca   X: Atualizar");
 }
-
 // ============ LIBRARY SCREEN ============
 static void DrawLibraryScreen(NuvioGraphics &g, const NuvioState &state, bool online) {
     DrawGradientBackground(g);
@@ -1127,7 +1143,7 @@ static StreamCompat SourceCompatibility(const char *row) {
     const bool flagged=label[0]=='!'&&label[1]==' ';
     if(flagged)label+=2;
     StreamCompat result=ClassifyStream(label);
-    if(flagged&&result.support!=STREAM_UNSUPPORTED) {
+    if(!NUVIO_ALLOW_ALL_STREAMS&&flagged&&result.support!=STREAM_UNSUPPORTED) {
         result.support=STREAM_UNSUPPORTED;
         result.reason="Formato requer conversao";
     }
@@ -1210,6 +1226,23 @@ static void DrawSourcesScreen(NuvioGraphics &g) {
     DrawControllerFooter(g,110,681,"Up/Down: Escolher   A: Abrir   X: Atualizar   B: Voltar");
 }
 
+// Vertical fade built from thin strips (the 2D renderer has no gradient primitive).
+// fromAlpha is the alpha at the top edge, toAlpha at the bottom edge.
+static void DrawFade(NuvioGraphics &g,float y,float h,int fromAlpha,int toAlpha) {
+    const int steps=16;
+    const float strip=h/steps;
+    for(int i=0;i<steps;++i) {
+        const int a=fromAlpha+(toAlpha-fromAlpha)*i/(steps-1);
+        g.Rect(0,y+i*strip,1280,strip+1.0f,Color(0,0,0,a));
+    }
+}
+static void FormatClock(char *out,size_t size,int total) {
+    if(total<0)total=0;
+    if(total>=3600)_snprintf(out,size,"%d:%02d:%02d",total/3600,(total/60)%60,total%60);
+    else _snprintf(out,size,"%d:%02d",total/60,total%60);
+    out[size-1]=0;
+}
+
 // ============ MAIN DRAW FUNCTION ============
 static IDirect3DDevice9 *g_videoDevice=NULL;
 static void DrawScreen(NuvioGraphics &g, const NuvioState &state,
@@ -1239,20 +1272,37 @@ static void DrawScreen(NuvioGraphics &g, const NuvioState &state,
             g.RoundedRect(242,258,796,168,19,Color(12,12,12,230));
             g.Text(282,284,28,"Preparando video",TEXT_WHITE);
             char amount[24];std::sprintf(amount,"%d%%",percent);
-            g.Text(940,286,24,amount,ACCENT_GREEN);
-            g.RoundedRect(282,344,718,14,7,Color(65,65,65));
-            if(percent>0)g.RoundedRect(282,344,718.0f*percent/100.0f,14,7,ACCENT_GREEN);
+            g.Text(940,286,24,amount,TEXT_WHITE);
+            // Desktop player: white fill over a 30% white track while buffering.
+            g.RoundedRect(282,344,718,14,7,Color(255,255,255,77));
+            if(percent>0)g.RoundedRect(282,344,718.0f*percent/100.0f,14,7,TEXT_WHITE);
             g.Text(282,374,18,status.c_str(),TEXT_MUTED,716);
             g.Text(282,402,14,"Buffer inicial; o torrent continua em streaming.",TEXT_DIM);
         }
         if(g_player->Failed())g.Text(40,90,18,g_player->Error().c_str(),TEXT_WHITE,1140);
         if(GetTickCount()-g_playerInputAt<4000||g_player->IsPaused()||g_player->Failed()) {
-            g.Rect(0,655,1280,65,Color(0,0,0,210));
-            char time[64];std::sprintf(time,"%d:%02d / %d:%02d",
-                (int)g_player->Position()/60,(int)g_player->Position()%60,(int)g_player->Duration()/60,(int)g_player->Duration()%60);
-            g.Text(40,678,21,time,TEXT_WHITE,280);
-            DrawControllerFooter(g,365,675,g_player->IsPaused()?"A: Continuar    B: Voltar":"A: Pausar    B: Voltar");
-            g.Text(755,679,16,"Left/Right: 10s",TEXT_DIM);
+            // Same layout as the desktop player: top gradient with the title,
+            // bottom gradient with a white timeline over a translucent track.
+            DrawFade(g,0,150,170,0);
+            DrawFade(g,540,180,0,200);
+            if(!g_playerTitle.empty())g.Text(40,36,28,g_playerTitle.c_str(),TEXT_WHITE,1100);
+            const double position=g_player->Position(),duration=g_player->Duration();
+            char now[24],total[24];
+            FormatClock(now,sizeof(now),(int)position);
+            FormatClock(total,sizeof(total),(int)duration);
+            g.Text(40,632,18,now,TEXT_WHITE,120);
+            g.Text(1240-g.MeasureText(18,total),632,18,total,Color(255,255,255,184));
+            const float trackX=110,trackW=1060;
+            g.RoundedRect(trackX,640,trackW,6,3,Color(255,255,255,77));
+            if(duration>0) {
+                float ratio=(float)(position/duration);
+                if(ratio<0)ratio=0;
+                if(ratio>1)ratio=1;
+                if(ratio>0)g.RoundedRect(trackX,640,trackW*ratio,6,3,TEXT_WHITE);
+                g.Circle(trackX+trackW*ratio,643,8,TEXT_WHITE);
+            }
+            DrawControllerFooter(g,40,678,g_player->IsPaused()?"A: Continuar    B: Voltar":"A: Pausar    B: Voltar");
+            g.Text(1000,682,16,"Left/Right: 10s",Color(255,255,255,153));
         }
         g.End();return;
     }
@@ -1485,7 +1535,23 @@ static bool InstallAddon(const char *ip, const char *url) {
 }
 
 // ============ MAIN ============
+// Opens errores.txt next to the .xex (falls back to D:\ and the current folder).
+// Everything written with Log::Write - player, HTTP, TLS, torrent - lands here, so a
+// failed video can be diagnosed on the console without external tools.
+static void OpenErrorLog() {
+    static const char *const kLogPaths[] = {"game:\\errores.txt","D:\\errores.txt","errores.txt"};
+    for(int i=0;i<3;++i) {
+        std::FILE *probe=std::fopen(kLogPaths[i],"w");
+        if(!probe)continue;
+        std::fclose(probe);
+        Log::Open(kLogPaths[i]);
+        Log::Write("NUVIO Xbox UI8.1 - 01.12.2026 | log: %s",kLogPaths[i]);
+        return;
+    }
+}
+
 int main() {
+    OpenErrorLog();
     NuvioState app;
     NuvioInitialize(&app);
     NuvioProfilesLoad(&app, kProfilesFile);
@@ -1656,8 +1722,13 @@ int main() {
         case NUVIO_SCREEN_PLAYER:
             if(pressed)g_playerInputAt=GetTickCount();
 
+            if(!g_player) { // never dereference a released player
+                g_playingTorrent=false;g_playerReadyAt=0;app.screen=NUVIO_SCREEN_SOURCES;
+                break;
+            }
             if(g_player->Failed()) {
                 if(bA||bB||bStart) {
+                    Log::Write("Player error shown to user: %s",g_player->Error().c_str());
                     if(PlaybackFormatError(g_player->Error()))MarkSourceUnsupported();
                     SetStatus(g_player->Error().c_str());
                     delete g_player;g_player=NULL;g_playingTorrent=false;
@@ -1851,6 +1922,7 @@ int main() {
                     NuvioPlaybackSource source;
                     const StreamCompat compat=SourceCompatibility(g_sourceRows[g_sourceCursor]);
                     if(!NuvioNativePlaybackSource(g_sourceCursor,&source)) {
+                        Log::Write("Playback source rejected: %s",NuvioNativeLastError());
                         SetStatus(NuvioNativeLastError());
                         if(compat.support==STREAM_UNSUPPORTED)
                             CopyField(g_sourceError,sizeof(g_sourceError),NuvioNativeLastError());
@@ -1868,6 +1940,10 @@ int main() {
                             std::vector<std::string> urls;urls.push_back(source.url);
                             std::vector<std::wstring> labels;labels.push_back(L"Nuvio");
                             g_playingTorrent=source.url.find("magnet:?")==0;
+                            g_playerTitle=source.name.substr(0,90);
+                            Log::Write("Open source: kind=%s converter=%d extraHeaders=%d",
+                                g_playingTorrent?"magnet":source.url.find("https://")==0?"https":"http",
+                                source.prepareBody.empty()?0:1,source.headers.empty()?0:1);
                             g_player->Open(urls,labels,source.headers,0,0,0,source.prepareBody);
                             app.screen=NUVIO_SCREEN_PLAYER;g_playerInputAt=GetTickCount();g_playerReadyAt=0;
                         }

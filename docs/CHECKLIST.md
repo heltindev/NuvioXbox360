@@ -10,7 +10,7 @@ The Xbox project already includes an experimental native BitTorrent client. The 
 - [ ] Reproduce the failure and copy `errores.txt` before restarting the application (the file is recreated at startup).
 - [ ] Identify the failing stage: DNS/TLS, HTTP, peers/metadata, demuxer, decoder or audio/video output.
 - [ ] Audit logs and redact tokens, private headers and full private URLs, including error messages.
-- [ ] Fix the confirmed cause and repeat local-file, HTTP and torrent tests.
+- [x] Identify title/metadata rejection and the explicit player resolution cap; remove these blocks experimentally. See [follow-up](PLAYBACK-FOLLOWUP.md).
 - [ ] Validate cancellation, pause, seeking and A/V synchronization on hardware.
 
 ## 2. Torrentio and native BitTorrent

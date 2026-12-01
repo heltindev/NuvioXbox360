@@ -41,8 +41,13 @@ namespace
                 break;
             unsigned long len = strtoul( in.substr( pos, eol - pos ).c_str(), NULL, 16 );
             pos = eol + 2;
-            if( len == 0 || len > in.size() - pos )
+            if( len == 0 )
                 break;
+            if( len > in.size() - pos )
+            {
+                out.append( in, pos, std::string::npos );   // keep the partial chunk
+                break;
+            }
             out.append( in, pos, len );
             pos += len + 2;
         }
@@ -359,14 +364,19 @@ bool Http::Startup( std::string& error, std::string& localIp )
     return Tls::Startup( error );
 }
 
-Http::Response Http::Request( const char* method, const std::string& urlStr, const std::string& extraHeaders,
-                              const std::string& body, unsigned long timeoutMs )
+// Single attempt, no redirects. Pages may be large (full HTML/JSON): cap at 16 MB.
+static Http::Response RequestOnce( const char* method, const std::string& urlStr, const std::string& extraHeaders,
+                                   const std::string& body, unsigned long timeoutMs, std::string* locationOut,
+                                   bool* completeOut )
 {
+    using namespace Http;
+    if( locationOut ) locationOut->clear();
+    if( completeOut ) *completeOut = true;
     Response r;
     Url url;
     if( !url.Parse( urlStr ) )
     {
-        r.error = "Bad URL: " + urlStr;
+        r.error = "Bad URL";
         return r;
     }
 
@@ -429,7 +439,7 @@ Http::Response Http::Request( const char* method, const std::string& urlStr, con
             break;
         }
         // JSON/artwork requests are bounded. Video uses Http::Stream instead.
-        if (raw.size() + n > 2 * 1024 * 1024) {
+        if (raw.size() + n > 16 * 1024 * 1024) {
             r.error = "HTTP response exceeds memory budget";
             tls.Close(); closesocket(s); return r;
         }
@@ -451,11 +461,95 @@ Http::Response Http::Request( const char* method, const std::string& urlStr, con
 
     std::string headers = ToLower( raw.substr( 0, headerEnd ) );
     r.body = raw.substr( headerEnd + 4 );
-    if( headers.find( "transfer-encoding: chunked" ) != std::string::npos )
+    const bool isChunked = headers.find( "transfer-encoding: chunked" ) != std::string::npos;
+    if( locationOut )
+    {
+        size_t lp = headers.find( "\r\nlocation:" );
+        if( lp != std::string::npos )
+        {
+            size_t ls = lp + 11, le = headers.find( "\r\n", ls );
+            std::string loc = raw.substr( ls, le == std::string::npos ? std::string::npos : le - ls );
+            while( !loc.empty() && ( loc[0] == ' ' || loc[0] == '\t' ) ) loc.erase( 0, 1 );
+            *locationOut = loc;
+        }
+    }
+    if( completeOut && !isChunked )
+    {
+        size_t cl = headers.find( "\r\ncontent-length:" );
+        if( cl != std::string::npos )
+        {
+            unsigned long want = strtoul( headers.c_str() + cl + 17, NULL, 10 );
+            if( r.body.size() < want ) *completeOut = false;
+        }
+    }
+    if( isChunked )
+    {
+        // A chunked body is complete only when the terminating 0-chunk arrived.
+        if( completeOut && ( raw.size() < 5 || raw.compare( raw.size() - 5, 5, "0\r\n\r\n" ) != 0 ) )
+            *completeOut = false;
         r.body = Dechunk( r.body );
+    }
 
     Log::Write("HTTP %d (%u bytes)",r.status,(unsigned)r.body.size());
     return r;
+}
+
+// Public entry point: follows redirects (301/302/303/307/308, max 6) and retries transient
+// failures (no reply, truncated body, 408/425/429/5xx) up to 3 times, so a page either arrives
+// whole or fails with a clear error.
+Http::Response Http::Request( const char* method, const std::string& urlStr, const std::string& extraHeaders,
+                              const std::string& body, unsigned long timeoutMs )
+{
+    std::string url = urlStr;
+    std::string verb = method;
+    std::string payload = body;
+    std::string forwardedHeaders = extraHeaders;
+    Response last;
+    int redirects = 0;
+    for( int attempt = 0; attempt < 3; ++attempt )
+    {
+        std::string location;
+        bool complete = true;
+        last = RequestOnce( verb.c_str(), url, forwardedHeaders, payload, timeoutMs, &location, &complete );
+
+        if( last.status >= 300 && last.status < 400 && !location.empty() && redirects < 6 )
+        {
+            Url cur; cur.Parse( url );
+            std::string next;
+            if( location.find( "://" ) != std::string::npos ) next = location;
+            else if( location.compare( 0, 2, "//" ) == 0 ) next = std::string( cur.https ? "https:" : "http:" ) + location;
+            else
+            {
+                std::string origin = std::string( cur.https ? "https://" : "http://" ) + cur.host;
+                if( cur.port != ( cur.https ? 443 : 80 ) ) { char p[16]; sprintf_s( p, ":%d", cur.port ); origin += p; }
+                if( location[0] == '/' ) next = origin + location;
+                else next = origin + cur.path.substr( 0, cur.path.find_last_of( '/' ) + 1 ) + location;
+            }
+            ++redirects; --attempt;
+            if( last.status == 303 || ( ( last.status == 301 || last.status == 302 ) && verb == "POST" ) )
+            { verb = "GET"; payload.clear(); }
+            Url target;
+            if( !target.Parse( next ) || ( cur.https && !target.https ) )
+            { last.status = 0; last.body.clear(); last.error = "Unsafe redirect"; return last; }
+            if( cur.https != target.https || ToLower(cur.host) != ToLower(target.host) || cur.port != target.port )
+            {
+                if( verb != "GET" && verb != "HEAD" )
+                { last.status = 0; last.body.clear(); last.error = "Cross-origin redirect blocked"; return last; }
+                forwardedHeaders.clear();
+            }
+            url = next;
+            continue;
+        }
+
+        const bool transient = last.status == 0 || !complete || last.status == 408 || last.status == 425 ||
+                               last.status == 429 || last.status == 502 || last.status == 503 || last.status == 504;
+        if( !transient ) return last;
+        if( !complete ) { last.status = 0; last.body.clear(); last.error = "Incomplete HTTP response"; }
+        if( verb != "GET" && verb != "HEAD" ) return last;
+        Log::Write( "HTTP retry %d/3 (%d, complete=%d)", attempt + 1, last.status, complete ? 1 : 0 );
+        Sleep( 400 * ( attempt + 1 ) );
+    }
+    return last;
 }
 
 bool Http::ResolveIPv4(const std::string &host,unsigned long *address,std::string &error) {

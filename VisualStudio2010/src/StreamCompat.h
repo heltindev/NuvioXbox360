@@ -40,6 +40,18 @@ inline bool HasToken(const std::string &haystack,const char *needle) {
 inline StreamCompat Make(StreamSupport support,const char *reason) {
     StreamCompat r;r.support=support;r.reason=reason;return r;
 }
+// NUVIO_ALLOW_ALL_STREAMS=1 (default): nothing is blocked by title/metadata hints.
+// The FFmpeg demuxer/decoder decides at runtime; the reason is kept only as a warning.
+#ifndef NUVIO_ALLOW_ALL_STREAMS
+#define NUVIO_ALLOW_ALL_STREAMS 1
+#endif
+inline StreamCompat Block(const char *reason) {
+#if NUVIO_ALLOW_ALL_STREAMS
+    return Make(STREAM_UNKNOWN,reason);
+#else
+    return Make(STREAM_UNSUPPORTED,reason);
+#endif
+}
 }
 
 // Call on the stream title/name/description; unknown formats remain selectable.
@@ -48,27 +60,27 @@ inline StreamCompat ClassifyStream(const std::string &title) {
     using namespace StreamCompatImpl;
     const std::string t=Lower(title);
     if(HasToken(t,"drm")||HasToken(t,"widevine")||HasToken(t,"playready"))
-        return Make(STREAM_UNSUPPORTED,"Protecao DRM");
+        return Block("Protecao DRM");
     if(HasToken(t,"hevc")||HasToken(t,"h265")||HasToken(t,"h.265")||
        HasToken(t,"h 265")||HasToken(t,"x265"))
-        return Make(STREAM_UNSUPPORTED,"HEVC/H.265");
+        return Block("HEVC/H.265");
     if(HasToken(t,"av1")||HasToken(t,"av01"))
-        return Make(STREAM_UNSUPPORTED,"AV1");
+        return Block("AV1");
     if(HasToken(t,"vp9"))
-        return Make(STREAM_UNSUPPORTED,"VP9");
+        return Block("VP9");
     if(HasToken(t,"10bit")||HasToken(t,"10-bit")||HasToken(t,"10 bit")||
        HasToken(t,"10bits")||HasToken(t,"hi10p")||HasToken(t,"hi10")||
        HasToken(t,"main10"))
-        return Make(STREAM_UNSUPPORTED,"Video 10-bit");
+        return Block("Video 10-bit");
     if(HasToken(t,"2160p")||HasToken(t,"2160")||HasToken(t,"4k")||
        HasToken(t,"uhd")||HasToken(t,"4320p")||HasToken(t,"8k")||
        HasToken(t,"1440p")||HasToken(t,"1080p")||HasToken(t,"1080i")||
        HasToken(t,"1080")||HasToken(t,"fhd")||HasToken(t,"1920x1080")||
        HasToken(t,"2560x1440"))
-        return Make(STREAM_UNSUPPORTED,"Resolucao acima de 720p");
+        return Block("Resolucao acima de 720p");
     if(HasToken(t,"hdr")||HasToken(t,"hdr10")||HasToken(t,"hdr10+")||
        HasToken(t,"dolby vision")||HasToken(t,"dolbyvision")||HasToken(t,"dovi"))
-        return Make(STREAM_UNSUPPORTED,"HDR/Dolby Vision");
+        return Block("HDR/Dolby Vision");
     if(HasToken(t,"h264")||HasToken(t,"h.264")||HasToken(t,"x264")||
        HasToken(t,"avc")||HasToken(t,"xvid")||HasToken(t,"divx")||
        HasToken(t,"mpeg-2")||HasToken(t,"wmv"))
