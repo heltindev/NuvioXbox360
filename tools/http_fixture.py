@@ -8,6 +8,22 @@ DATA = b''
 class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *_): pass
     def do_GET(self):
+        if self.path in ('/redirect-http', '/redirect-with-secrets'):
+            self.send_response(302)
+            location = ('http://' + self.headers['Host'] + '/headers-without-secrets'
+                        if self.path == '/redirect-http' else '/headers-with-secrets')
+            self.send_header('Location', location)
+            self.end_headers()
+            return
+        if self.path in ('/headers-without-secrets', '/headers-with-secrets'):
+            values = [self.headers.get(k) for k in ('Authorization', 'Cookie', 'X-Api-Key')]
+            valid = (not any(values) if self.path == '/headers-without-secrets' else
+                     values == ['Bearer fixture-only', 'fixture=1', 'fixture-key'])
+            if not valid or not self.headers.get('User-Agent'):
+                self.send_response(403)
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+                return
         if self.path == '/redirect':
             self.send_response(302)
             self.send_header('Location', '/sample.mp4')

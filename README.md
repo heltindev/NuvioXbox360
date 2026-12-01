@@ -1,8 +1,6 @@
-# NUVIO for Xbox 360 — v0.1.0-alpha.2 / UI8
+# NUVIO for Xbox 360 — v0.1.0-alpha.3 / UI8.1
 
 An experimental native TV client for Xbox 360 RGH/JTAG, inspired by NuvioMedia.
-
-> **UI8 source location:** use the [release/v0.1.0-alpha.2-ui8 branch](https://github.com/heltindev/NuvioXbox360/tree/release/v0.1.0-alpha.2-ui8) or the release source archive. `main` currently contains the updated documentation alongside older application code; the experimental UI8 code has not been merged into `main`. The build instructions below target that release branch.
 
 > **VIDEO PLAYBACK IS STILL FAILING. THIS IS NOT A STABLE STREAMING RELEASE.**
 > On November 23, 2026, the maintainer reported that selecting a video still
@@ -28,6 +26,16 @@ An experimental native TV client for Xbox 360 RGH/JTAG, inspired by NuvioMedia.
 
 See [the issue tracker](https://github.com/heltindev/NuvioXbox360/issues) for
 reported failures. A passing build or isolated test is not a playback guarantee.
+
+## Changes in alpha.3 — December 1, 2026
+
+The local native backend now reads structured desktop stream metadata, trims
+playback URLs and deduplicates trackers. The Xbox Release build and isolated
+regression suites pass; console playback is still unverified. This release also
+adds a [playback checklist](docs/PLAYBACK-CHECKLIST.md) for format filtering,
+conversion, Vorbis/Opus, TLS and desktop decompilation. See the
+[reverse-engineering findings](docs/DESKTOP-REVERSE-ENGINEERING.md) and
+[alpha.3 validation manifest](docs/RELEASE-ALPHA3-VALIDATION.json).
 
 ## What's new in UI8
 
@@ -56,7 +64,7 @@ The source archives alone do not contain a ready-to-run XEX.
 2. Launch that exact executable. If your installation uses `default.xex`, replace
    the file your dashboard actually launches with the new build under that name.
 3. Use the official QR flow at [nuvio.tv/link](https://nuvio.tv/link), then select a profile.
-4. Check **Xbox UI8 - 23.11.2026** in Settings to distinguish it from an old build.
+4. Check **Xbox UI8.1 - 01.12.2026** in Settings to distinguish it from an old build.
 5. Treat media selection as an experimental test; video playback is unresolved.
 
 Never include `nuvio_session.dat`, private `nuvio.cfg`, tokens or personal caches

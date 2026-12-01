@@ -47,6 +47,8 @@ public:
     void RenderFrame( const D3DRECT& screen );
 
     std::wstring StatusText() const;
+    // Preparation stage (0..100), not the percentage of the full torrent downloaded.
+    int StartupPercent() const;
 
     // Numbers for the stats-for-nerds overlay.
     struct Stats
@@ -208,6 +210,7 @@ private:
     bool                       m_active;
     volatile LONG              m_opened;
     volatile LONG              m_ended;
+    volatile LONG              m_playbackFailure; // worker publishes a code; UI owns m_error
     bool                       m_paused;
     DWORD                      m_wallStart;     // clock for files without audio
     double                     m_wallBase;

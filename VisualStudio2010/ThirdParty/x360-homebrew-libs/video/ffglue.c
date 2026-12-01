@@ -13,7 +13,7 @@
 static int g_decodeThreads = 4;
 static int g_stereo = 1;
 
-void fg_set_decode_threads( int n ) { g_decodeThreads = n < 1 ? 1 : ( n > 6 ? 6 : n ); }
+void fg_set_decode_threads( int n ) { g_decodeThreads = n < 1 ? 1 : ( n > 4 ? 4 : n ); }
 void fg_set_stereo( int on ) { g_stereo = on; }
 
 /* Container stream index of the audio track to play (-1 = first audio track). */
@@ -37,6 +37,7 @@ struct FgMedia
     int               videoIndex, audioIndex, subIndex;
     AVCodecContext*   vctx;
     AVCodecContext*   actx;
+    char              audioMissing[32];   /* audio track found but no decoder (e.g. Vorbis/Opus) */
     AVFrame*          frame;
     struct SwsContext* sws;       /* only for non-4:2:0 sources */
     AVPicture         converted;
@@ -148,10 +149,20 @@ FgMedia* fg_open( FgSource* src, const char* name, char* err, int errSize )
         return NULL;
     }
     STEP( "find stream info" );
-    /* Matroska/MP4 headers already describe the streams; don't read seconds of a live
-       transcode to confirm it (this made every transcode seek take ~7 s). */
-    m->fmt->max_analyze_duration = AV_TIME_BASE / 2;
-    m->fmt->probesize = 512 * 1024;
+    /* Live transcodes (unknown size) are described by their headers: don't read seconds of
+       them to confirm it (this made every transcode seek take ~7 s). Real files are
+       different: MKV/MP4/TS with large headers or late audio tracks need more data, or
+       width/height come back 0 and the file is wrongly rejected. */
+    if( src->size < 0 )
+    {
+        m->fmt->max_analyze_duration = AV_TIME_BASE / 2;
+        m->fmt->probesize = 512 * 1024;
+    }
+    else
+    {
+        m->fmt->max_analyze_duration = AV_TIME_BASE * 5;
+        m->fmt->probesize = 2 * 1024 * 1024;
+    }
     if( av_find_stream_info( m->fmt ) < 0 )
     {
         SetErr( err, errSize, "Could not read stream info" );
@@ -175,7 +186,24 @@ FgMedia* fg_open( FgSource* src, const char* name, char* err, int errSize )
     if( m->videoIndex >= 0 )
         m->vctx = OpenDecoder( m->fmt->streams[m->videoIndex], 1 );
     if( m->audioIndex >= 0 )
+    {
         m->actx = OpenDecoder( m->fmt->streams[m->audioIndex], 0 );
+        if( !m->actx )
+        {
+            AVCodecContext* ac = m->fmt->streams[m->audioIndex]->codec;
+            AVCodec* acodec = avcodec_find_decoder( ac->codec_id );
+            if( acodec )
+                strncpy_s( m->audioMissing, sizeof( m->audioMissing ), acodec->name, _TRUNCATE );
+            else
+                sprintf_s( m->audioMissing, sizeof( m->audioMissing ), "id %d", (int)ac->codec_id );
+            if( g_log )
+            {
+                char line[120];
+                sprintf_s( line, sizeof( line ), "fg_open: audio decoder unavailable (%s), playing without sound\n", m->audioMissing );
+                g_log( line );
+            }
+        }
+    }
     if( !m->vctx )
     {
         SetErr( err, errSize, m->videoIndex < 0 ? "No video in this file" : "Video codec not supported" );
@@ -254,6 +282,7 @@ void fg_get_info( FgMedia* m, FgInfo* info )
         info->duration = m->fmt->duration / (double)AV_TIME_BASE;
     CodecName( m->vctx, info->videoCodec, sizeof( info->videoCodec ) );
     CodecName( m->actx, info->audioCodec, sizeof( info->audioCodec ) );
+    strncpy_s( info->audioMissing, sizeof( info->audioMissing ), m->audioMissing, _TRUNCATE );
     strncpy_s( info->container, sizeof( info->container ), m->fmt->iformat->name, _TRUNCATE );
 }
 
@@ -370,6 +399,17 @@ int fg_decode_video( FgMedia* m, FgPacket* p, FgPicture* pic )
     return 1;
 }
 
+int fg_vmx_weight_status(void)
+{
+    extern int ff_xb_h264_weight_status(void);
+    return ff_xb_h264_weight_status();
+}
+void fg_set_vmx_enabled(int enabled)
+{
+    extern void ff_xb_set_vmx_enabled(int enabled);
+    ff_xb_set_vmx_enabled(enabled);
+}
+
 int fg_decode_audio( FgMedia* m, FgPacket* p, short* pcm, int pcmBytes, double* pts )
 {
     AVPacket pkt = p->pkt;     /* shallow copy: data/size advance as frames are consumed */
@@ -423,9 +463,9 @@ void fg_set_fast( FgMedia* m, int level )
 void ff_xb_h264_profile( int64_t* cabac, int64_t* recon, int64_t* filter, int reset );
 
 extern volatile __int64 ff_xb_await_ticks;   /* xb_thread.c */
-extern int ff_xb_chroma_verdict;             /* xbox360/h264_chroma_xb.c */
+extern volatile long ff_xb_chroma_verdict;   /* xbox360/h264_chroma_xb.c */
 
-extern int ff_xb_qpel_verdict;               /* xbox360/h264_qpel_xb.c */
+extern volatile long ff_xb_qpel_verdict;     /* xbox360/h264_qpel_xb.c */
 
 int fg_vmx_status( void ) { return ff_xb_chroma_verdict; }
 int fg_vmx_qpel_status( void ) { return ff_xb_qpel_verdict; }

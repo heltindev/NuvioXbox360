@@ -1,5 +1,5 @@
 KNOWN FAILURE: video still does not load in the maintainer's test.
-Track issue #4; this is an experimental UI8 build, not a stable player.
+Track issue #4; this is an experimental UI8.1 build, not a stable player.
 
 NUVIO - XBOX 360 RGH/JTAG TEST GUIDE
 

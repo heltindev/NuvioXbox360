@@ -1,0 +1,56 @@
+{
+  "verified_at_utc": "2026-12-01T20:36:40.877633+00:00",
+  "installation_jar_sha256": "521df4b95a8fa75c3e834832c1eea72b8c721d89ce345dbb4529389bbf5deb20",
+  "checks": {
+    "cloud": {
+      "passed": true,
+      "log": "VisualStudio2010/obj/desktop-cloud-tests.log"
+    },
+    "auth": {
+      "passed": true,
+      "log": "VisualStudio2010/obj/desktop-auth-tests.log"
+    },
+    "core": {
+      "passed": true,
+      "log": "VisualStudio2010/obj/desktop-core-tests.log"
+    },
+    "build": {
+      "passed": true,
+      "log": "VisualStudio2010/obj/desktop-protocol-build.log"
+    }
+  },
+  "xex_magic": "XEX2",
+  "forbidden_opcode_hits": 0,
+  "files": {
+    "VisualStudio2010/Release/NUVIO.xex": {
+      "sha256": "11e7d92736047511fdb82a8d3ba5a4ef3c819acfe2e2fa08c0e97f48c2d40055",
+      "bytes": 10563584
+    },
+    "VisualStudio2010/bin/Release/NUVIO.xex": {
+      "sha256": "11e7d92736047511fdb82a8d3ba5a4ef3c819acfe2e2fa08c0e97f48c2d40055",
+      "bytes": 10563584
+    },
+    "VisualStudio2010/bin/Release/NUVIO.exe": {
+      "sha256": "41f30491bb39cba1b3a26c2a98a4704802078e83f388758c56aca9f7640ea243",
+      "bytes": 10760192
+    },
+    "VisualStudio2010/src/NuvioNativeBackend.cpp": {
+      "sha256": "3ad85cefda039ef1ec4a11de32798f552b0ba34396c1e75d62f4dce5404b2f2a",
+      "bytes": 70949
+    },
+    "VisualStudio2010/tests/NuvioCloudTests.cpp": {
+      "sha256": "9403a338ddafa3b944704128fef14f9695aa13eacd58f483e5a38d0a66b2b7ca",
+      "bytes": 15810
+    },
+    "tools/inspect_nuvio_desktop.py": {
+      "sha256": "0bd89823e254d70fb4258f8d744f9264288968bd6137e65d5426119bbd8bb2a2",
+      "bytes": 6459
+    },
+    "docs/desktop-protocol-audit.json": {
+      "sha256": "0586b30e1a64cd4473f3819b6df3beb144f938316e956c51ae3fc4282036c83b",
+      "bytes": 69451
+    }
+  },
+  "physical_console_playback_tested": false,
+  "preexisting_playback_issue_resolved": false
+}

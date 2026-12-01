@@ -31,6 +31,7 @@ typedef struct FgInfo
     int     frameThreading;     /* 1 frame, 2 slice, 0 none */
     int     profile, level, refs;
     double  pixelAspect;        /* width:height of one pixel as the file wants it shown; 0 if unknown */
+    char    audioMissing[32];   /* codec of an audio track with no decoder in this build ("" if none) */
 } FgInfo;
 
 /* Decoded picture, always YUV 4:2:0 planar; pointers valid until the next decode call. */
@@ -114,6 +115,10 @@ void     fg_set_fast( FgMedia* m, int level );
 int      fg_vmx_status( void );
 /* VMX luma quarter-pel MC, same codes. */
 int      fg_vmx_qpel_status( void );
+/* Xenon-safe weighted prediction: -2 untested, 0 enabled, >0 C fallback. */
+int      fg_vmx_weight_status( void );
+/* Diagnostic switch for subsequently opened media only; default 1. No active decoders. */
+void     fg_set_vmx_enabled( int enabled );
 
 void     fg_profile( double* cabacMs, double* reconMs, double* filterMs, double* waitMs, int reset );
 

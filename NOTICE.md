@@ -29,5 +29,11 @@ LGPL-2.1-or-later. GCC sources do not replace the existing XDK ABI. See
 docs/DECODER-XENON.md and
 VisualStudio2010/ThirdParty/x360-homebrew-libs/external/ffmpeg360/NOTICE-XENON.md.
 
+The December 1, 2026 desktop integration independently adapts selected stream
+schemas and normalization behavior observed through static inspection of the
+locally installed Nuvio JVM application. No desktop JARs, runtime, decompiled
+source or desktop native engine are bundled. Reproducible evidence and scope
+are documented in docs/DESKTOP-REVERSE-ENGINEERING.md.
+
 The NuvioMedia projects are protocol/design references. This is an independent,
 unofficial client with no Microsoft or NuvioMedia affiliation.

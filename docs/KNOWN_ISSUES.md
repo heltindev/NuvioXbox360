@@ -1,6 +1,10 @@
 # Known issues and limitations
 
-Updated November 23, 2026. Release candidate: v0.1.0-alpha.2 / Xbox UI8.
+Updated December 1, 2026. Release: v0.1.0-alpha.3 / Xbox UI8.1.
+
+See the [playback checklist](PLAYBACK-CHECKLIST.md) for codec, conversion, TLS
+and desktop-source follow-up tasks. The root cause of the video-loading report
+is still unconfirmed.
 
 ## Confirmed report: video does not load
 

@@ -102,6 +102,7 @@ namespace
     HANDLE StartThread( LPTHREAD_START_ROUTINE fn, LPVOID arg, DWORD cpu )
     {
         HANDLE h = Guard_CreateThread( 256 * 1024, fn, arg, CREATE_SUSPENDED );
+        if(!h)return NULL;
         XSetThreadProcessor( h, cpu );
         ResumeThread( h );
         return h;
@@ -117,7 +118,7 @@ FFPlayer::FFPlayer()
       m_audioBasePts( 0 ), m_audioStarted( 0 ), m_quit( 0 ), m_seekRequest( 0 ), m_seekTarget( 0 ),
       m_preparingConversion(0), m_flushing( 0 ), m_decodersParked( 0 ), m_current( 0 ), m_stream( NULL ), m_torrent( NULL ), m_subWanted( -1 ), m_subChanged( 0 ), m_file( INVALID_HANDLE_VALUE ), m_streamPos( 0 ),
       m_streamSize( -1 ), m_media( NULL ), m_hasAudio( false ), m_hasVideo( false ), m_lastShowTick( 0 ), m_duration( 0 ), m_startSeconds( 0 ), m_timeOffset( 0 ),
-      m_active( false ), m_opened( 0 ), m_ended( 0 ), m_paused( false ), m_wallStart( 0 ), m_wallBase( 0 ),
+      m_active( false ), m_opened( 0 ), m_ended( 0 ), m_playbackFailure(0), m_paused( false ), m_wallStart( 0 ), m_wallBase( 0 ),
       m_lastPts( 0 ), m_decoded( 0 ), m_dropped( 0 ), m_shown( 0 ), m_catchups( 0 ), m_bytesRead( 0 ), m_skippingB( false ), m_catchLevel( 0 ), m_seekFloor( -1.0 ), m_reachingFloor( 0 ), m_speedTest( false ),
       m_aspect( ASPECT_AUTO ), m_pixelAspect( 1.0 ), m_tvAspect( 16.0f / 9.0f ), m_screenSaverOff( false ), m_connectionLost( 0 ),
       m_statsTick( 0 )
@@ -225,6 +226,7 @@ void FFPlayer::Open( const std::vector<std::string>& urls, const std::vector<std
     m_info.clear();
     m_quit = m_seekRequest = m_flushing = m_decodersParked = 0;
     m_opened = m_ended = m_audioStarted = 0;
+    m_playbackFailure=0;
     m_paused = false;
     m_haveFrame = false;
     m_duration = durationHint;
@@ -251,6 +253,10 @@ void FFPlayer::Open( const std::vector<std::string>& urls, const std::vector<std
 
     m_active = true;
     m_threads[0] = StartThread( DemuxThread, this, DEMUX_CPU );
+    if(!m_threads[0]) {
+        m_error="Falha ao criar thread de abertura do video.";
+        m_active=false;
+    }
 }
 
 void FFPlayer::Stop()
@@ -492,12 +498,31 @@ bool FFPlayer::OpenMedia( std::string& error )
         src.seek = SourceSeek;
         src.size = m_streamSize;
 
+        // Old FFmpeg demuxers use a filename extension as an extra format hint.
+        // Pass only the basename, never the private URL or its query parameters.
+        std::string probeName = m_torrent ? m_torrent->Filename() : "video";
+        if( !m_torrent ) {
+            const std::string& url = m_urls[m_current];
+            size_t stop = url.find_first_of( "?#" );
+            if( stop == std::string::npos ) stop = url.size();
+            const size_t slash = url.rfind( '/', stop );
+            const size_t begin = slash == std::string::npos ? 0 : slash + 1;
+            const std::string candidate = url.substr( begin, stop - begin );
+            if( candidate.size() <= 120 && candidate.find( '.' ) != std::string::npos )
+                probeName = candidate;
+        }
         char err[128] = "";
         DWORD start = GetTickCount();
-        m_media = fg_open( &src, m_torrent?m_torrent->Filename().c_str():"video", err, sizeof( err ) );
+        m_media = fg_open( &src, probeName.c_str(), err, sizeof( err ) );
         if( !m_media )
         {
-            error = err;
+            error = m_torrent && !m_torrent->Error().empty() ? m_torrent->Error() : err;
+            if( error == "Unknown container format" )
+                error = "Container desconhecido ou dados insuficientes. Teste MP4, MKV ou AVI com codec suportado.";
+            else if( error == "Video codec not supported" )
+                error = "Codec ausente no decoder: tente H.264/AVC, Xvid, MPEG-2 ou WMV ate 720p.";
+            else if( error == "No video in this file" )
+                error = "Codec de video nao reconhecido. Escolha outro link H.264/AVC ate 720p.";
             Log::Write( "Player source %u: %s", (unsigned)m_current, err );
             continue;
         }
@@ -505,8 +530,13 @@ bool FFPlayer::OpenMedia( std::string& error )
         FgInfo info;
         fg_get_info( m_media, &info );
         // Reserve RAM/CPU for the console. Do not attempt HEVC or 1080p software decode.
-        if(info.width>1280 || info.height>720 || info.width<=0 || info.height<=0) {
-            error="Escolha uma fonte H.264/AVC de ate 720p.";
+        if(info.width<=0 || info.height<=0) {
+            error="Resolucao desconhecida: o arquivo nao informou o tamanho do video. Tente outro link (MP4 com faststart ou MKV).";
+            Log::Write("Player source %u: video size 0x0 after probing", (unsigned)m_current);
+            fg_close(m_media);m_media=NULL;return false;
+        }
+        if(info.width>1280 || info.height>720) {
+            error="Resolucao acima do limite: escolha um video de ate 1280x720.";
             fg_close(m_media);m_media=NULL;return false;
         }
         if( info.duration > 0 && m_timeOffset == 0 )
@@ -519,6 +549,11 @@ bool FFPlayer::OpenMedia( std::string& error )
         swprintf_s( buf, L"%s %dx%d%s%s", Widen( info.videoCodec ).c_str(), info.width, info.height,
                     info.hasAudio ? L" / " : L"", Widen( info.audioCodec ).c_str() );
         m_info = buf;
+        if( info.audioMissing[0] )
+        {
+            m_info += L"  | sem audio (decoder ausente: " + Widen( info.audioMissing ) + L")";
+            Log::Write( "Audio track %s has no decoder in this build; video only", info.audioMissing );
+        }
         Log::Write( "Opened %s: %s %dx%d %.2f fps, audio %s %d Hz %d ch, %.0f s (%u ms); %d threads (%s), profile %d level %d refs %d",
                     info.container, info.videoCodec, info.width, info.height, info.fps, info.audioCodec,
                     info.sampleRate, info.channels, info.duration, GetTickCount() - start, info.threads,
@@ -527,6 +562,7 @@ bool FFPlayer::OpenMedia( std::string& error )
 
         Log::Write( "VMX chroma: %s (%d), luma: %s (%d)", fg_vmx_status() == 0 ? "in use" : "not used",
                     fg_vmx_status(), fg_vmx_qpel_status() == 0 ? "in use" : "not used", fg_vmx_qpel_status() );
+        Log::Write("Xenon-safe weighted prediction: status %d (0 enabled; positive C fallback; -2 pending)",fg_vmx_weight_status());
 
         // Never skip deblocking on reference frames: errors smear until the next keyframe.
         fg_set_fast( m_media, 0 );
@@ -662,6 +698,11 @@ void FFPlayer::DemuxLoop()
     m_threads[1] = StartThread( VideoThread, this, VIDEO_CPU );
     if( m_hasAudio )
         m_threads[2] = StartThread( AudioThread, this, AUDIO_CPU );
+    if(!m_threads[1]||(m_hasAudio&&!m_threads[2])) {
+        InterlockedCompareExchange(&m_playbackFailure,3,0);
+        InterlockedExchange(&m_ended,1);
+        return;
+    }
     std::vector<FgTrack> tracks;
     for( int i = 0; i < fg_track_count( m_media ); ++i )
     {
@@ -714,7 +755,8 @@ void FFPlayer::DemuxLoop()
         int type = fg_read_packet( m_media, &pkt );
         if( type <= 0 )
         {
-            Log::Write( type == 0 ? "End of stream" : "Read error %d - treating as end", type );
+            Log::Write( type == 0 ? "End of stream" : "Read error %d", type );
+            if(type<0)InterlockedCompareExchange(&m_playbackFailure,2,0);
             EnterCriticalSection( &m_lock );
             m_videoQ.eof = m_audioQ.eof = true;
             LeaveCriticalSection( &m_lock );
@@ -755,10 +797,20 @@ void FFPlayer::VideoLoop()
         FgPicture pic;
         int got = fg_decode_video( m_media, pkt, &pic );
         fg_free_packet( pkt );
+        if(got<0) {
+            Log::Write("Video decoder failed while %s",draining?"draining delayed frames":"decoding a packet");
+            InterlockedCompareExchange(&m_playbackFailure,1,0);
+            InterlockedExchange(&m_ended,1);
+            return;
+        }
         if( got <= 0 )
         {
             if( draining )
             {
+                if(!m_decoded) {
+                    InterlockedCompareExchange(&m_playbackFailure,1,0);
+                    InterlockedExchange(&m_ended,1);return;
+                }
                 InterlockedExchange( &m_ended, 1 );
                 while( !m_quit && !m_flushing )
                     Sleep( 10 );
@@ -1041,6 +1093,14 @@ void FFPlayer::Update()
     if( !m_active )
         return;
 
+    if(m_playbackFailure) {
+        m_error=m_playbackFailure==1?"Codec de video: falha na decodificacao. Escolha outro link H.264 ate 720p.":
+            m_playbackFailure==2?"Falha ao ler os dados do video. Tente outro link.":
+            "Falha ao criar threads de reproducao. Tente um video mais leve.";
+        Log::Write("Playback failed: %s",m_error.c_str());
+        Stop();return;
+    }
+
     if( m_ended && !m_opened && !m_error.empty() )
     {
         Log::Write( "Playback failed: %s", m_error.c_str() );
@@ -1254,6 +1314,26 @@ void FFPlayer::RenderFrame( const D3DRECT& screen )
     m_device->SetPixelShader( NULL );
 }
 
+int FFPlayer::StartupPercent() const
+{
+    if( !m_active ) return 0;
+    if( m_opened && m_haveFrame ) return 100;
+    if( m_ended ) return 0;
+    if( m_opened ) return 95;
+    int progress = m_preparingConversion ? 5 : 10;
+    EnterCriticalSection( (CRITICAL_SECTION*)&m_lock );
+    if( m_torrent ) progress = m_torrent->StartupPercent();
+    LeaveCriticalSection( (CRITICAL_SECTION*)&m_lock );
+
+    // A coarse stage-based startup indicator, never a full-file download meter.
+    // Count demux/probe bytes and cap at 90% until the decoder opens.
+    const __int64 bytes = m_bytesRead;
+    if( bytes > 0 ) {
+        const int sampled = bytes >= 512 * 1024 ? 90 : 50 + (int)(bytes * 40 / (512 * 1024));
+        if( sampled > progress ) progress = sampled;
+    }
+    return progress > 90 ? 90 : progress;
+}
 std::wstring FFPlayer::StatusText() const
 {
     if( !m_active )

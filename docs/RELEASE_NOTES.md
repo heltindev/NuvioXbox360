@@ -1,53 +1,67 @@
-# NUVIO v0.1.0-alpha.2 — Xbox UI8 experimental pre-release
+# NUVIO v0.1.0-alpha.3 — Xbox UI8.1 experimental pre-release
 
-**Known failure: the maintainer still gets an error and the video does not load.**
-This version is for development testing. It is not a stable or completed media
-player. End-to-end playback remains open in [issue #4](https://github.com/heltindev/NuvioXbox360/issues/4).
+The reported video-loading failure is still unresolved.
+This release improves stream metadata handling and documents the remaining
+playback work. It does not establish successful end-to-end playback.
+Track [issue #4](https://github.com/heltindev/NuvioXbox360/issues/4).
 
-## Changes
+## Changes since alpha.2
 
-- Search keyboard accepts input during artwork/catalog loading and displays live
-  edited text. Old deferred input is discarded on screen changes.
-- Account status/email page and explicit Sign out button, followed by a fresh QR.
-- Split purple login layout, scannable white QR background and corrected Settings icons.
-- Four sidebar items, rounded cards/focus and visible details actions.
-- Session catalog/image caches, add-on search handling and serialized backend requests.
-- Experimental native torrent metadata retries and bounded SHA-1-verified pieces.
-- H.264 Xenon weighted-prediction adaptation with C fallback, intrinsic restrictions,
-  opcode auditing and improved decoder failure reporting.
-- English repository documentation, explicit known-issue list and source/dependency notices.
+- Include local player improvements: longer probing for finite files, a clear
+  error for unknown video dimensions and a diagnostic when an audio decoder
+  is unavailable and the source opens as video only.
+- Send a default User-Agent for media requests and support bounded skipping
+  (up to 24 MiB) when a static server ignores Range. Media redirects can follow
+  HTTP destinations; sensitive provider headers are stripped on host, port or
+  scheme changes.
+- Read format hints from `behaviorHints.filename`, `clientResolve` filenames
+  and `clientResolve.stream.raw.parsed`, including codec, resolution, quality,
+  HDR, bit depth and fallback language tags.
+- Trim surrounding whitespace on playback URLs, magnets and hash strings;
+  continue rejecting embedded CR/LF in playback URLs.
+- Deduplicate trackers across source lists and an existing magnet.
+- Retain provider request headers and test that response-only headers are not
+  forwarded as outgoing request headers.
+- Add reproducible desktop class/bytecode inspection, regression coverage and
+  explicit provenance notes for the independent native adaptation.
+- Add a playback checklist for 1080p/4K/HEVC sources, PC conversion, Vorbis/Opus,
+  TLS 1.3-only providers and remaining desktop decompilation.
+- Update the HTTP regression test for the existing bounded fallback when a
+  static server ignores Range; verify byte position and rejection past EOF.
+- Update the settings marker to `Xbox UI8.1 - 01.12.2026`.
+- Exclude local PC reference extractions and installation archives from
+  repository/source packaging.
+- Synchronize the native application sources on main with this release.
+  UI8 search/account changes from alpha.2 are retained.
 
-## What is still missing
+## What this version does not fix
 
-- Fix the reported video-loading failure and isolate its root cause.
-- Confirm current local-file, HTTP and torrent playback in the complete app on Xbox.
-- Validate public peers/DHT, metadata, buffering, pause/seek, audio sync and long playback.
-- Check UI8 search, QR scanning and account switching on physical hardware.
-- PIN-protected profiles, subtitle support and currently disabled settings remain incomplete.
-- Catalog/image cache persistence, peak RAM/performance measurements and remaining
-  synchronous network operations need further work.
+- Native HEVC/AV1/HDR, video above 720p and DRM are not added.
+- Vorbis is still disabled in the bundled FFmpeg; Opus decoder sources are absent.
+- mbedTLS remains 2.16.12; TLS 1.3-only providers are unsupported.
+- A PC converter is optional and must be configured separately. `-Mode always`
+  routes all sources through it; incompatible magnets need an actual TorrServer.
+- Desktop class signatures are not recovered Java/Kotlin method implementations.
+- Physical-console playback, sustained performance and A/V sync remain unverified.
 
-Native HEVC/AV1/DRM and video above 720p are unsupported. uTP, BitTorrent v2 and
-IPv6 are not implemented. The optional PC converter prepares an entire file;
-it is not an on-console real-time solution. Real AV1/TorrServer paths are unverified.
+See the [playback checklist](PLAYBACK-CHECKLIST.md),
+[known issues](KNOWN_ISSUES.md) and [conversion guide](TRANSCODING.md).
 
-## Validation boundaries
+## Validation and files
 
-Windows navigation/keyboard, isolated authentication, controlled torrent tests
-and XDK syntax checks passed. A newer local XEX is available and the linked image
-contains UI8. An older standalone Xenia local-file smoke test decoded a short
-H.264/AAC sample. Xenon host comparisons and opcode audits passed.
+The alpha.3 validation manifest records the current XDK build, relevant host
+regression results, VMX audit, executable hashes and build freshness checks.
+These checks do not prove playback with real providers or on physical hardware.
 
-**These checks do not demonstrate successful playback of the user's sources.**
-Current hardware pixel equality, long playback, A/V sync and provider compatibility
-are pending. See [validation](VALIDATION.md) and [known issues](KNOWN_ISSUES.md).
+- `NUVIO.xex`: compiled executable for testing on an RGH/JTAG console.
+- `NUVIO-v0.1.0-alpha.3-Xbox360.zip`: executable, setup, checklist and notices.
+- `NUVIO-v0.1.0-alpha.3-source.zip`: corresponding sources and dependency notices.
+- `SHA256SUMS.txt`: integrity hashes for the release downloads.
 
-## Installation
+Copy the XEX to a writable Aurora/XeXMenu folder and launch that exact file.
+If your dashboard uses `default.xex`, replace the executable it actually launches.
+Check `Xbox UI8.1 - 01.12.2026` in Settings.
 
-Download `NUVIO.xex` or the Xbox360 ZIP, copy it to a writable Aurora/XeXMenu
-folder and launch that file. Check `Xbox UI8 - 23.11.2026` in Settings. The source
-ZIP requires VS2010/XDK to build. Do not distribute private session/config files.
-
-The release manifest and `SHA256SUMS.txt` identify the attached build. Corresponding
-source and license notices accompany this independent, unofficial GPL-containing
-player distribution. Proprietary XDK components are not included.
+This independent, unofficial project includes GPL components and corresponding
+source/license notices. No proprietary XDK files, account sessions or private
+configuration are included.

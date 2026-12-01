@@ -1,0 +1,1829 @@
+{
+  "format": 1,
+  "scope": "Static schema/bytecode inspection; no app execution or account data",
+  "jar": "composeApp-desktop-5a6b30dcebc8fd6f8c96f89bbf7accd.jar",
+  "jar_sha256": "521df4b95a8fa75c3e834832c1eea72b8c721d89ce345dbb4529389bbf5deb20",
+  "classes": [
+    {
+      "class": "com/nuvio/app/features/streams/StreamParser",
+      "jvm_major": 55,
+      "sha256": "81a86de15abdfaa0625b7f610ba04ef0f3137d3ad38f3e542a6e5d75c8273a51",
+      "fields": [
+        {
+          "name": "INSTANCE",
+          "descriptor": "Lcom/nuvio/app/features/streams/StreamParser;"
+        },
+        {
+          "name": "json",
+          "descriptor": "Lkotlinx/serialization/json/Json;"
+        },
+        {
+          "name": "$stable",
+          "descriptor": "I"
+        }
+      ],
+      "methods": [
+        {
+          "name": "parse",
+          "descriptor": "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/util/List;",
+          "bytecode_hex": "2b1211b800172c1219b800172d121bb80017b2001f2bb60025b8002b3a051905122db600333a081908c1003599000b1908c00035a700040159c7000857b8003bb03a061906c0003d3a0703360819073a09bb003f59b70040c000423a0a03360b19093a0c03360d190cb9004601003a0e190eb9004c0100990242190eb9005001003a0f190f3a100336111910c000523a120336131912c1002f99000b1912c0002fa700040159c700085701a701f33a14b2005519141257b7005b3a15b200551914125db7005b3a16b200551914125fb7005b3a17b2005519141261b7005b59c60038c00063b80069b6006d59c6002b3a1819183a1903361a1919c00063b9007101009e000704a7000403009900081918a7000901a7000557013a1bb2005519141273b7007759c6000db200555fb7007ba7000557013a1c1915c7001b1916c700161917c70011191bc7000c191cc7000701a7014d1914127db600333a181918c1002f99000b1918c0002fa70004013a1d191dc6001fb20055191d127fb700773a191919c6000eb200551919b70083a70004013a18b2005519141285b7005b3a19b2005519141287b7005b3a1ab2005519141289b7005b59c7000e57b2005519141287b7005b3a1eb200551914128bb7008f3a1fb2005519141291b700953a20b2005519141297b7005bb8009d3a21bb009f59191d59c6000fb200555f12a1b7005ba700055701191d59c60016b200555f12a3b700a759c60009b600aca7000557039a00081918c6000704a7000403191d59c6000fb200555f12aeb7005ba700055701191d59c6000fb200555f12b0b700b4a700055701191d59c6000fb200555f12b6b7005ba7000557011918b700b93a22bb00bb591919191a191e19151916191f1917191b1920012c2d190419211922191c010101010312bc01b700bf0059c600153a23033624190a1923b900c3020057a700045700a7fdba00190ac000c500b0",
+          "references": [
+            {
+              "offset": 1,
+              "opcode": "0x12",
+              "reference": "payload"
+            },
+            {
+              "offset": 3,
+              "opcode": "0xb8",
+              "reference": "kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V"
+            },
+            {
+              "offset": 7,
+              "opcode": "0x12",
+              "reference": "addonName"
+            },
+            {
+              "offset": 9,
+              "opcode": "0xb8",
+              "reference": "kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V"
+            },
+            {
+              "offset": 13,
+              "opcode": "0x12",
+              "reference": "addonId"
+            },
+            {
+              "offset": 15,
+              "opcode": "0xb8",
+              "reference": "kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V"
+            },
+            {
+              "offset": 18,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.json:Lkotlinx/serialization/json/Json;"
+            },
+            {
+              "offset": 22,
+              "opcode": "0xb6",
+              "reference": "kotlinx/serialization/json/Json.parseToJsonElement:(Ljava/lang/String;)Lkotlinx/serialization/json/JsonElement;"
+            },
+            {
+              "offset": 25,
+              "opcode": "0xb8",
+              "reference": "kotlinx/serialization/json/JsonElementKt.getJsonObject:(Lkotlinx/serialization/json/JsonElement;)Lkotlinx/serialization/json/JsonObject;"
+            },
+            {
+              "offset": 32,
+              "opcode": "0x12",
+              "reference": "streams"
+            },
+            {
+              "offset": 34,
+              "opcode": "0xb6",
+              "reference": "kotlinx/serialization/json/JsonObject.get:(Ljava/lang/Object;)Ljava/lang/Object;"
+            },
+            {
+              "offset": 41,
+              "opcode": "0xc1",
+              "reference": "kotlinx/serialization/json/JsonArray"
+            },
+            {
+              "offset": 49,
+              "opcode": "0xc0",
+              "reference": "kotlinx/serialization/json/JsonArray"
+            },
+            {
+              "offset": 61,
+              "opcode": "0xb8",
+              "reference": "kotlin/collections/CollectionsKt.emptyList:()Ljava/util/List;"
+            },
+            {
+              "offset": 69,
+              "opcode": "0xc0",
+              "reference": "java/lang/Iterable"
+            },
+            {
+              "offset": 81,
+              "opcode": "0xbb",
+              "reference": "java/util/ArrayList"
+            },
+            {
+              "offset": 85,
+              "opcode": "0xb7",
+              "reference": "java/util/ArrayList.<init>:()V"
+            },
+            {
+              "offset": 88,
+              "opcode": "0xc0",
+              "reference": "java/util/Collection"
+            },
+            {
+              "offset": 105,
+              "opcode": "0xb9",
+              "reference": "java/lang/Iterable.iterator:()Ljava/util/Iterator;"
+            },
+            {
+              "offset": 114,
+              "opcode": "0xb9",
+              "reference": "java/util/Iterator.hasNext:()Z"
+            },
+            {
+              "offset": 124,
+              "opcode": "0xb9",
+              "reference": "java/util/Iterator.next:()Ljava/lang/Object;"
+            },
+            {
+              "offset": 140,
+              "opcode": "0xc0",
+              "reference": "kotlinx/serialization/json/JsonElement"
+            },
+            {
+              "offset": 150,
+              "opcode": "0xc1",
+              "reference": "kotlinx/serialization/json/JsonObject"
+            },
+            {
+              "offset": 158,
+              "opcode": "0xc0",
+              "reference": "kotlinx/serialization/json/JsonObject"
+            },
+            {
+              "offset": 176,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.INSTANCE:Lcom/nuvio/app/features/streams/StreamParser;"
+            },
+            {
+              "offset": 181,
+              "opcode": "0x12",
+              "reference": "url"
+            },
+            {
+              "offset": 183,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 188,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.INSTANCE:Lcom/nuvio/app/features/streams/StreamParser;"
+            },
+            {
+              "offset": 193,
+              "opcode": "0x12",
+              "reference": "infoHash"
+            },
+            {
+              "offset": 195,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 200,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.INSTANCE:Lcom/nuvio/app/features/streams/StreamParser;"
+            },
+            {
+              "offset": 205,
+              "opcode": "0x12",
+              "reference": "externalUrl"
+            },
+            {
+              "offset": 207,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 212,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.INSTANCE:Lcom/nuvio/app/features/streams/StreamParser;"
+            },
+            {
+              "offset": 217,
+              "opcode": "0x12",
+              "reference": "ytId"
+            },
+            {
+              "offset": 219,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 226,
+              "opcode": "0xc0",
+              "reference": "java/lang/CharSequence"
+            },
+            {
+              "offset": 229,
+              "opcode": "0xb8",
+              "reference": "kotlin/text/StringsKt.trim:(Ljava/lang/CharSequence;)Ljava/lang/CharSequence;"
+            },
+            {
+              "offset": 232,
+              "opcode": "0xb6",
+              "reference": "java/lang/Object.toString:()Ljava/lang/String;"
+            },
+            {
+              "offset": 250,
+              "opcode": "0xc0",
+              "reference": "java/lang/CharSequence"
+            },
+            {
+              "offset": 253,
+              "opcode": "0xb9",
+              "reference": "java/lang/CharSequence.length:()I"
+            },
+            {
+              "offset": 283,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.INSTANCE:Lcom/nuvio/app/features/streams/StreamParser;"
+            },
+            {
+              "offset": 288,
+              "opcode": "0x12",
+              "reference": "clientResolve"
+            },
+            {
+              "offset": 290,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.objectValue:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Lkotlinx/serialization/json/JsonObject;"
+            },
+            {
+              "offset": 297,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.INSTANCE:Lcom/nuvio/app/features/streams/StreamParser;"
+            },
+            {
+              "offset": 301,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.toClientResolve:(Lkotlinx/serialization/json/JsonObject;)Lcom/nuvio/app/features/streams/StreamClientResolve;"
+            },
+            {
+              "offset": 342,
+              "opcode": "0x12",
+              "reference": "behaviorHints"
+            },
+            {
+              "offset": 344,
+              "opcode": "0xb6",
+              "reference": "kotlinx/serialization/json/JsonObject.get:(Ljava/lang/Object;)Ljava/lang/Object;"
+            },
+            {
+              "offset": 351,
+              "opcode": "0xc1",
+              "reference": "kotlinx/serialization/json/JsonObject"
+            },
+            {
+              "offset": 359,
+              "opcode": "0xc0",
+              "reference": "kotlinx/serialization/json/JsonObject"
+            },
+            {
+              "offset": 373,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.INSTANCE:Lcom/nuvio/app/features/streams/StreamParser;"
+            },
+            {
+              "offset": 378,
+              "opcode": "0x12",
+              "reference": "proxyHeaders"
+            },
+            {
+              "offset": 380,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.objectValue:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Lkotlinx/serialization/json/JsonObject;"
+            },
+            {
+              "offset": 390,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.INSTANCE:Lcom/nuvio/app/features/streams/StreamParser;"
+            },
+            {
+              "offset": 395,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.toProxyHeaders:(Lkotlinx/serialization/json/JsonObject;)Lcom/nuvio/app/features/streams/StreamProxyHeaders;"
+            },
+            {
+              "offset": 404,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.INSTANCE:Lcom/nuvio/app/features/streams/StreamParser;"
+            },
+            {
+              "offset": 409,
+              "opcode": "0x12",
+              "reference": "name"
+            },
+            {
+              "offset": 411,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 416,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.INSTANCE:Lcom/nuvio/app/features/streams/StreamParser;"
+            },
+            {
+              "offset": 421,
+              "opcode": "0x12",
+              "reference": "title"
+            },
+            {
+              "offset": 423,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 428,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.INSTANCE:Lcom/nuvio/app/features/streams/StreamParser;"
+            },
+            {
+              "offset": 433,
+              "opcode": "0x12",
+              "reference": "description"
+            },
+            {
+              "offset": 435,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 443,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.INSTANCE:Lcom/nuvio/app/features/streams/StreamParser;"
+            },
+            {
+              "offset": 448,
+              "opcode": "0x12",
+              "reference": "title"
+            },
+            {
+              "offset": 450,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 455,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.INSTANCE:Lcom/nuvio/app/features/streams/StreamParser;"
+            },
+            {
+              "offset": 460,
+              "opcode": "0x12",
+              "reference": "fileIdx"
+            },
+            {
+              "offset": 462,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.int:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/Integer;"
+            },
+            {
+              "offset": 467,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.INSTANCE:Lcom/nuvio/app/features/streams/StreamParser;"
+            },
+            {
+              "offset": 472,
+              "opcode": "0x12",
+              "reference": "sources"
+            },
+            {
+              "offset": 474,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.stringList:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/util/List;"
+            },
+            {
+              "offset": 479,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.INSTANCE:Lcom/nuvio/app/features/streams/StreamParser;"
+            },
+            {
+              "offset": 484,
+              "opcode": "0x12",
+              "reference": "type"
+            },
+            {
+              "offset": 486,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 489,
+              "opcode": "0xb8",
+              "reference": "com/nuvio/app/features/streams/StreamModelsKt.normalizeStreamType:(Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 494,
+              "opcode": "0xbb",
+              "reference": "com/nuvio/app/features/streams/StreamBehaviorHints"
+            },
+            {
+              "offset": 504,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.INSTANCE:Lcom/nuvio/app/features/streams/StreamParser;"
+            },
+            {
+              "offset": 508,
+              "opcode": "0x12",
+              "reference": "bingeGroup"
+            },
+            {
+              "offset": 510,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 524,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.INSTANCE:Lcom/nuvio/app/features/streams/StreamParser;"
+            },
+            {
+              "offset": 528,
+              "opcode": "0x12",
+              "reference": "notWebReady"
+            },
+            {
+              "offset": 530,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.boolean:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/Boolean;"
+            },
+            {
+              "offset": 537,
+              "opcode": "0xb6",
+              "reference": "java/lang/Boolean.booleanValue:()Z"
+            },
+            {
+              "offset": 564,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.INSTANCE:Lcom/nuvio/app/features/streams/StreamParser;"
+            },
+            {
+              "offset": 568,
+              "opcode": "0x12",
+              "reference": "videoHash"
+            },
+            {
+              "offset": 570,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 584,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.INSTANCE:Lcom/nuvio/app/features/streams/StreamParser;"
+            },
+            {
+              "offset": 588,
+              "opcode": "0x12",
+              "reference": "videoSize"
+            },
+            {
+              "offset": 590,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.long:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/Long;"
+            },
+            {
+              "offset": 604,
+              "opcode": "0xb2",
+              "reference": "com/nuvio/app/features/streams/StreamParser.INSTANCE:Lcom/nuvio/app/features/streams/StreamParser;"
+            },
+            {
+              "offset": 608,
+              "opcode": "0x12",
+              "reference": "filename"
+            },
+            {
+              "offset": 610,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 620,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamBehaviorHints.<init>:(Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Long;Ljava/lang/String;Lcom/nuvio/app/features/streams/StreamProxyHeaders;)V"
+            },
+            {
+              "offset": 625,
+              "opcode": "0xbb",
+              "reference": "com/nuvio/app/features/streams/StreamItem"
+            },
+            {
+              "offset": 663,
+              "opcode": "0x12",
+              "reference": "001f0200"
+            },
+            {
+              "offset": 666,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamItem.<init>:(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/nuvio/app/features/streams/StreamBehaviorHints;Lcom/nuvio/app/features/streams/StreamClientResolve;Lcom/nuvio/app/features/streams/StreamDebridCacheStatus;Ljava/util/List;Ljava/util/List;Lcom/nuvio/app/features/servers/ServerPlaybackTarget;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V"
+            },
+            {
+              "offset": 683,
+              "opcode": "0xb9",
+              "reference": "java/util/Collection.add:(Ljava/lang/Object;)Z"
+            },
+            {
+              "offset": 700,
+              "opcode": "0xc0",
+              "reference": "java/util/List"
+            }
+          ]
+        },
+        {
+          "name": "toProxyHeaders",
+          "descriptor": "(Lkotlinx/serialization/json/JsonObject;)Lcom/nuvio/app/features/streams/StreamProxyHeaders;",
+          "bytecode_hex": "2a2b13014bb7007759c6000b2a5fb7014da70005570159c7000757b801514e2d3a040336051904b9015601009a000704a7000403009900072da70004014d2a2b130158b7007759c6000b2a5fb7014da70005570159c7000757b801513a0419043a050336061905b9015601009a000704a7000403009900081904a70004014e2cc700092dc7000501b0bb00ea592c2db7015bb0",
+          "references": [
+            {
+              "offset": 2,
+              "opcode": "0x13",
+              "reference": "request"
+            },
+            {
+              "offset": 5,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.objectValue:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Lkotlinx/serialization/json/JsonObject;"
+            },
+            {
+              "offset": 14,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.stringMap:(Lkotlinx/serialization/json/JsonObject;)Ljava/util/Map;"
+            },
+            {
+              "offset": 27,
+              "opcode": "0xb8",
+              "reference": "kotlin/collections/MapsKt.emptyMap:()Ljava/util/Map;"
+            },
+            {
+              "offset": 39,
+              "opcode": "0xb9",
+              "reference": "java/util/Map.isEmpty:()Z"
+            },
+            {
+              "offset": 64,
+              "opcode": "0x13",
+              "reference": "response"
+            },
+            {
+              "offset": 67,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.objectValue:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Lkotlinx/serialization/json/JsonObject;"
+            },
+            {
+              "offset": 76,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.stringMap:(Lkotlinx/serialization/json/JsonObject;)Ljava/util/Map;"
+            },
+            {
+              "offset": 89,
+              "opcode": "0xb8",
+              "reference": "kotlin/collections/MapsKt.emptyMap:()Ljava/util/Map;"
+            },
+            {
+              "offset": 103,
+              "opcode": "0xb9",
+              "reference": "java/util/Map.isEmpty:()Z"
+            },
+            {
+              "offset": 137,
+              "opcode": "0xbb",
+              "reference": "com/nuvio/app/features/streams/StreamProxyHeaders"
+            },
+            {
+              "offset": 143,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamProxyHeaders.<init>:(Ljava/util/Map;Ljava/util/Map;)V"
+            }
+          ]
+        },
+        {
+          "name": "toClientResolve",
+          "descriptor": "(Lkotlinx/serialization/json/JsonObject;)Lcom/nuvio/app/features/streams/StreamClientResolve;",
+          "bytecode_hex": "bb00e8592a2b1297b7005b2a2b125db7005b2a2b128bb7008f2a2b130163b7005b2a2b1291b700952a2b130165b7005b2a2b12b6b7005b2a2b130167b7005b2a2b130169b7005b2a2b13016bb7005b2a2b1287b7005b2a2b13016db7008f2a2b13016fb7008f2a2b130171b7005b2a2b130173b7008f2a2b130175b7005b2a2b130177b700a72a2b130179b7007759c6000b2a5fb7017da700055701b70180b0",
+          "references": [
+            {
+              "offset": 0,
+              "opcode": "0xbb",
+              "reference": "com/nuvio/app/features/streams/StreamClientResolve"
+            },
+            {
+              "offset": 6,
+              "opcode": "0x12",
+              "reference": "type"
+            },
+            {
+              "offset": 8,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 13,
+              "opcode": "0x12",
+              "reference": "infoHash"
+            },
+            {
+              "offset": 15,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 20,
+              "opcode": "0x12",
+              "reference": "fileIdx"
+            },
+            {
+              "offset": 22,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.int:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/Integer;"
+            },
+            {
+              "offset": 27,
+              "opcode": "0x13",
+              "reference": "magnetUri"
+            },
+            {
+              "offset": 30,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 35,
+              "opcode": "0x12",
+              "reference": "sources"
+            },
+            {
+              "offset": 37,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.stringList:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/util/List;"
+            },
+            {
+              "offset": 42,
+              "opcode": "0x13",
+              "reference": "torrentName"
+            },
+            {
+              "offset": 45,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 50,
+              "opcode": "0x12",
+              "reference": "filename"
+            },
+            {
+              "offset": 52,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 57,
+              "opcode": "0x13",
+              "reference": "mediaType"
+            },
+            {
+              "offset": 60,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 65,
+              "opcode": "0x13",
+              "reference": "mediaId"
+            },
+            {
+              "offset": 68,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 73,
+              "opcode": "0x13",
+              "reference": "mediaOnlyId"
+            },
+            {
+              "offset": 76,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 81,
+              "opcode": "0x12",
+              "reference": "title"
+            },
+            {
+              "offset": 83,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 88,
+              "opcode": "0x13",
+              "reference": "season"
+            },
+            {
+              "offset": 91,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.int:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/Integer;"
+            },
+            {
+              "offset": 96,
+              "opcode": "0x13",
+              "reference": "episode"
+            },
+            {
+              "offset": 99,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.int:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/Integer;"
+            },
+            {
+              "offset": 104,
+              "opcode": "0x13",
+              "reference": "service"
+            },
+            {
+              "offset": 107,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 112,
+              "opcode": "0x13",
+              "reference": "serviceIndex"
+            },
+            {
+              "offset": 115,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.int:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/Integer;"
+            },
+            {
+              "offset": 120,
+              "opcode": "0x13",
+              "reference": "serviceExtension"
+            },
+            {
+              "offset": 123,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 128,
+              "opcode": "0x13",
+              "reference": "isCached"
+            },
+            {
+              "offset": 131,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.boolean:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/Boolean;"
+            },
+            {
+              "offset": 136,
+              "opcode": "0x13",
+              "reference": "stream"
+            },
+            {
+              "offset": 139,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.objectValue:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Lkotlinx/serialization/json/JsonObject;"
+            },
+            {
+              "offset": 148,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.toClientResolveStream:(Lkotlinx/serialization/json/JsonObject;)Lcom/nuvio/app/features/streams/StreamClientResolveStream;"
+            },
+            {
+              "offset": 156,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamClientResolve.<init>:(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/Boolean;Lcom/nuvio/app/features/streams/StreamClientResolveStream;)V"
+            }
+          ]
+        },
+        {
+          "name": "toClientResolveStream",
+          "descriptor": "(Lkotlinx/serialization/json/JsonObject;)Lcom/nuvio/app/features/streams/StreamClientResolveStream;",
+          "bytecode_hex": "bb0183592a2b130185b7007759c6000b2a5fb70189a700055701b7018cb0",
+          "references": [
+            {
+              "offset": 0,
+              "opcode": "0xbb",
+              "reference": "com/nuvio/app/features/streams/StreamClientResolveStream"
+            },
+            {
+              "offset": 6,
+              "opcode": "0x13",
+              "reference": "raw"
+            },
+            {
+              "offset": 9,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.objectValue:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Lkotlinx/serialization/json/JsonObject;"
+            },
+            {
+              "offset": 18,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.toClientResolveRaw:(Lkotlinx/serialization/json/JsonObject;)Lcom/nuvio/app/features/streams/StreamClientResolveRaw;"
+            },
+            {
+              "offset": 26,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamClientResolveStream.<init>:(Lcom/nuvio/app/features/streams/StreamClientResolveRaw;)V"
+            }
+          ]
+        },
+        {
+          "name": "toClientResolveRaw",
+          "descriptor": "(Lkotlinx/serialization/json/JsonObject;)Lcom/nuvio/app/features/streams/StreamClientResolveRaw;",
+          "bytecode_hex": "bb018f592a2b130165b7005b2a2b12b6b7005b2a2b130191b700b42a2b130193b700b42a2b130195b7005b2a2b130197b7005b2a2b130199b7005b2a2b13019bb7007759c6000b2a5fb7019fa700055701b701a2b0",
+          "references": [
+            {
+              "offset": 0,
+              "opcode": "0xbb",
+              "reference": "com/nuvio/app/features/streams/StreamClientResolveRaw"
+            },
+            {
+              "offset": 6,
+              "opcode": "0x13",
+              "reference": "torrentName"
+            },
+            {
+              "offset": 9,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 14,
+              "opcode": "0x12",
+              "reference": "filename"
+            },
+            {
+              "offset": 16,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 21,
+              "opcode": "0x13",
+              "reference": "size"
+            },
+            {
+              "offset": 24,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.long:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/Long;"
+            },
+            {
+              "offset": 29,
+              "opcode": "0x13",
+              "reference": "folderSize"
+            },
+            {
+              "offset": 32,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.long:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/Long;"
+            },
+            {
+              "offset": 37,
+              "opcode": "0x13",
+              "reference": "tracker"
+            },
+            {
+              "offset": 40,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 45,
+              "opcode": "0x13",
+              "reference": "indexer"
+            },
+            {
+              "offset": 48,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 53,
+              "opcode": "0x13",
+              "reference": "network"
+            },
+            {
+              "offset": 56,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 61,
+              "opcode": "0x13",
+              "reference": "parsed"
+            },
+            {
+              "offset": 64,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.objectValue:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Lkotlinx/serialization/json/JsonObject;"
+            },
+            {
+              "offset": 73,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.toClientResolveParsed:(Lkotlinx/serialization/json/JsonObject;)Lcom/nuvio/app/features/streams/StreamClientResolveParsed;"
+            },
+            {
+              "offset": 81,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamClientResolveRaw.<init>:(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/nuvio/app/features/streams/StreamClientResolveParsed;)V"
+            }
+          ]
+        },
+        {
+          "name": "toClientResolveParsed",
+          "descriptor": "(Lkotlinx/serialization/json/JsonObject;)Lcom/nuvio/app/features/streams/StreamClientResolveParsed;",
+          "bytecode_hex": "bb01a5592a2b1301a7b7005b2a2b1301a9b7005b2a2b1301abb7008f2a2b1301adb7005b2a2b1301afb701b12a2b1301b3b701b12a2b1301b5b7005b2a2b1301b7b700952a2b1301b9b7005b2a2b1301bbb700952a2b1301bdb700952a2b1301bfb700952a2b1301c1b7005b2a2b130199b7005b2a2b1301c3b7005b2a2b1301c5b700b42a2b1301c7b7005b2a2b1301c9b700a72a2b1301cbb700a72a2b1301cdb700a72a2b1301cfb700a7b701d2b0",
+          "references": [
+            {
+              "offset": 0,
+              "opcode": "0xbb",
+              "reference": "com/nuvio/app/features/streams/StreamClientResolveParsed"
+            },
+            {
+              "offset": 6,
+              "opcode": "0x13",
+              "reference": "raw_title"
+            },
+            {
+              "offset": 9,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 14,
+              "opcode": "0x13",
+              "reference": "parsed_title"
+            },
+            {
+              "offset": 17,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 22,
+              "opcode": "0x13",
+              "reference": "year"
+            },
+            {
+              "offset": 25,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.int:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/Integer;"
+            },
+            {
+              "offset": 30,
+              "opcode": "0x13",
+              "reference": "resolution"
+            },
+            {
+              "offset": 33,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 38,
+              "opcode": "0x13",
+              "reference": "seasons"
+            },
+            {
+              "offset": 41,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.intList:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/util/List;"
+            },
+            {
+              "offset": 46,
+              "opcode": "0x13",
+              "reference": "episodes"
+            },
+            {
+              "offset": 49,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.intList:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/util/List;"
+            },
+            {
+              "offset": 54,
+              "opcode": "0x13",
+              "reference": "quality"
+            },
+            {
+              "offset": 57,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 62,
+              "opcode": "0x13",
+              "reference": "hdr"
+            },
+            {
+              "offset": 65,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.stringList:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/util/List;"
+            },
+            {
+              "offset": 70,
+              "opcode": "0x13",
+              "reference": "codec"
+            },
+            {
+              "offset": 73,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 78,
+              "opcode": "0x13",
+              "reference": "audio"
+            },
+            {
+              "offset": 81,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.stringList:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/util/List;"
+            },
+            {
+              "offset": 86,
+              "opcode": "0x13",
+              "reference": "channels"
+            },
+            {
+              "offset": 89,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.stringList:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/util/List;"
+            },
+            {
+              "offset": 94,
+              "opcode": "0x13",
+              "reference": "languages"
+            },
+            {
+              "offset": 97,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.stringList:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/util/List;"
+            },
+            {
+              "offset": 102,
+              "opcode": "0x13",
+              "reference": "group"
+            },
+            {
+              "offset": 105,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 110,
+              "opcode": "0x13",
+              "reference": "network"
+            },
+            {
+              "offset": 113,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 118,
+              "opcode": "0x13",
+              "reference": "edition"
+            },
+            {
+              "offset": 121,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 126,
+              "opcode": "0x13",
+              "reference": "duration"
+            },
+            {
+              "offset": 129,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.long:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/Long;"
+            },
+            {
+              "offset": 134,
+              "opcode": "0x13",
+              "reference": "bit_depth"
+            },
+            {
+              "offset": 137,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.string:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 142,
+              "opcode": "0x13",
+              "reference": "extended"
+            },
+            {
+              "offset": 145,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.boolean:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/Boolean;"
+            },
+            {
+              "offset": 150,
+              "opcode": "0x13",
+              "reference": "theatrical"
+            },
+            {
+              "offset": 153,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.boolean:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/Boolean;"
+            },
+            {
+              "offset": 158,
+              "opcode": "0x13",
+              "reference": "remastered"
+            },
+            {
+              "offset": 161,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.boolean:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/Boolean;"
+            },
+            {
+              "offset": 166,
+              "opcode": "0x13",
+              "reference": "unrated"
+            },
+            {
+              "offset": 169,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamParser.boolean:(Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;)Ljava/lang/Boolean;"
+            },
+            {
+              "offset": 172,
+              "opcode": "0xb7",
+              "reference": "com/nuvio/app/features/streams/StreamClientResolveParsed.<init>:(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/Boolean;)V"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "class": "com/nuvio/app/features/streams/StreamItem",
+      "jvm_major": 55,
+      "sha256": "cba92f6fd70db56e2025ad0d371c45bafc7a750fd92d866bec17ecde5eb72c48",
+      "fields": [
+        {
+          "name": "name",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "title",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "description",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "url",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "infoHash",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "fileIdx",
+          "descriptor": "Ljava/lang/Integer;"
+        },
+        {
+          "name": "externalUrl",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "ytId",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "sources",
+          "descriptor": "Ljava/util/List;"
+        },
+        {
+          "name": "sourceName",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "addonName",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "addonId",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "addonLogo",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "streamType",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "behaviorHints",
+          "descriptor": "Lcom/nuvio/app/features/streams/StreamBehaviorHints;"
+        },
+        {
+          "name": "clientResolve",
+          "descriptor": "Lcom/nuvio/app/features/streams/StreamClientResolve;"
+        },
+        {
+          "name": "debridCacheStatus",
+          "descriptor": "Lcom/nuvio/app/features/streams/StreamDebridCacheStatus;"
+        },
+        {
+          "name": "externalSubtitles",
+          "descriptor": "Ljava/util/List;"
+        },
+        {
+          "name": "badges",
+          "descriptor": "Ljava/util/List;"
+        },
+        {
+          "name": "serverTarget",
+          "descriptor": "Lcom/nuvio/app/features/servers/ServerPlaybackTarget;"
+        },
+        {
+          "name": "debridResolved",
+          "descriptor": "Z"
+        },
+        {
+          "name": "$stable",
+          "descriptor": "I"
+        }
+      ],
+      "methods": [
+        {
+          "name": "getDirectPlaybackUrl",
+          "descriptor": "()Ljava/lang/String;",
+          "bytecode_hex": "2ab4002b59c60032c00097b800aab600ad59c600254c2b4d033e2cc00097b900b101009e000704a7000403009900072ba7000901a700055701b0",
+          "references": [
+            {
+              "offset": 1,
+              "opcode": "0xb4",
+              "reference": "com/nuvio/app/features/streams/StreamItem.url:Ljava/lang/String;"
+            },
+            {
+              "offset": 8,
+              "opcode": "0xc0",
+              "reference": "java/lang/CharSequence"
+            },
+            {
+              "offset": 11,
+              "opcode": "0xb8",
+              "reference": "kotlin/text/StringsKt.trim:(Ljava/lang/CharSequence;)Ljava/lang/CharSequence;"
+            },
+            {
+              "offset": 14,
+              "opcode": "0xb6",
+              "reference": "java/lang/Object.toString:()Ljava/lang/String;"
+            },
+            {
+              "offset": 27,
+              "opcode": "0xc0",
+              "reference": "java/lang/CharSequence"
+            },
+            {
+              "offset": 30,
+              "opcode": "0xb9",
+              "reference": "java/lang/CharSequence.length:()I"
+            }
+          ]
+        },
+        {
+          "name": "getPlayableDirectUrl",
+          "descriptor": "()Ljava/lang/String;",
+          "bytecode_hex": "2ab600b559c600264c2b4d033e2cb800bb9a000e2cb800be9a000704a70004039900072ba7000901a700055701b0",
+          "references": [
+            {
+              "offset": 1,
+              "opcode": "0xb6",
+              "reference": "com/nuvio/app/features/streams/StreamItem.getDirectPlaybackUrl:()Ljava/lang/String;"
+            },
+            {
+              "offset": 14,
+              "opcode": "0xb8",
+              "reference": "com/nuvio/app/features/streams/StreamModelsKt.access$isMagnetLink:(Ljava/lang/String;)Z"
+            },
+            {
+              "offset": 21,
+              "opcode": "0xb8",
+              "reference": "com/nuvio/app/features/streams/StreamModelsKt.access$isTorrentSchemeUrl:(Ljava/lang/String;)Z"
+            }
+          ]
+        },
+        {
+          "name": "getTorrentMagnetUri",
+          "descriptor": "()Ljava/lang/String;",
+          "bytecode_hex": "05bd00a44c2b032ab4002b532b042ab40035532bb800cbc000cd4c00033d2bb900d101004e2db900d601009900222db900da01003a041904c000a43a050336061905b800bb99ffe01904a7000401c000a4b0",
+          "references": [
+            {
+              "offset": 1,
+              "opcode": "0xbd",
+              "reference": "java/lang/String"
+            },
+            {
+              "offset": 8,
+              "opcode": "0xb4",
+              "reference": "com/nuvio/app/features/streams/StreamItem.url:Ljava/lang/String;"
+            },
+            {
+              "offset": 15,
+              "opcode": "0xb4",
+              "reference": "com/nuvio/app/features/streams/StreamItem.externalUrl:Ljava/lang/String;"
+            },
+            {
+              "offset": 20,
+              "opcode": "0xb8",
+              "reference": "kotlin/collections/CollectionsKt.listOfNotNull:([Ljava/lang/Object;)Ljava/util/List;"
+            },
+            {
+              "offset": 23,
+              "opcode": "0xc0",
+              "reference": "java/lang/Iterable"
+            },
+            {
+              "offset": 31,
+              "opcode": "0xb9",
+              "reference": "java/lang/Iterable.iterator:()Ljava/util/Iterator;"
+            },
+            {
+              "offset": 38,
+              "opcode": "0xb9",
+              "reference": "java/util/Iterator.hasNext:()Z"
+            },
+            {
+              "offset": 47,
+              "opcode": "0xb9",
+              "reference": "java/util/Iterator.next:()Ljava/lang/Object;"
+            },
+            {
+              "offset": 56,
+              "opcode": "0xc0",
+              "reference": "java/lang/String"
+            },
+            {
+              "offset": 66,
+              "opcode": "0xb8",
+              "reference": "com/nuvio/app/features/streams/StreamModelsKt.access$isMagnetLink:(Ljava/lang/String;)Z"
+            },
+            {
+              "offset": 78,
+              "opcode": "0xc0",
+              "reference": "java/lang/String"
+            }
+          ]
+        },
+        {
+          "name": "getP2pInfoHash",
+          "descriptor": "()Ljava/lang/String;",
+          "bytecode_hex": "2ab4002eb8010959c7002f572ab4004f59c60009b6010ba700055701b8010959c70017572ab6010db8011059c7000b572ab60112b80115b0",
+          "references": [
+            {
+              "offset": 1,
+              "opcode": "0xb4",
+              "reference": "com/nuvio/app/features/streams/StreamItem.infoHash:Ljava/lang/String;"
+            },
+            {
+              "offset": 4,
+              "opcode": "0xb8",
+              "reference": "com/nuvio/app/features/streams/StreamModelsKt.access$normalizedInfoHash:(Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 13,
+              "opcode": "0xb4",
+              "reference": "com/nuvio/app/features/streams/StreamItem.clientResolve:Lcom/nuvio/app/features/streams/StreamClientResolve;"
+            },
+            {
+              "offset": 20,
+              "opcode": "0xb6",
+              "reference": "com/nuvio/app/features/streams/StreamClientResolve.getInfoHash:()Ljava/lang/String;"
+            },
+            {
+              "offset": 28,
+              "opcode": "0xb8",
+              "reference": "com/nuvio/app/features/streams/StreamModelsKt.access$normalizedInfoHash:(Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 37,
+              "opcode": "0xb6",
+              "reference": "com/nuvio/app/features/streams/StreamItem.getTorrentMagnetUri:()Ljava/lang/String;"
+            },
+            {
+              "offset": 40,
+              "opcode": "0xb8",
+              "reference": "com/nuvio/app/features/streams/StreamModelsKt.access$extractBtihInfoHash:(Ljava/lang/String;)Ljava/lang/String;"
+            },
+            {
+              "offset": 49,
+              "opcode": "0xb6",
+              "reference": "com/nuvio/app/features/streams/StreamItem.getTorrentSchemeUri:()Ljava/lang/String;"
+            },
+            {
+              "offset": 52,
+              "opcode": "0xb8",
+              "reference": "com/nuvio/app/features/streams/StreamModelsKt.access$extractTorrentSchemeInfoHash:(Ljava/lang/String;)Ljava/lang/String;"
+            }
+          ]
+        },
+        {
+          "name": "getP2pFileIdx",
+          "descriptor": "()Ljava/lang/Integer;",
+          "bytecode_hex": "2ab4003259c7000b572ab60112b8011ab0",
+          "references": [
+            {
+              "offset": 1,
+              "opcode": "0xb4",
+              "reference": "com/nuvio/app/features/streams/StreamItem.fileIdx:Ljava/lang/Integer;"
+            },
+            {
+              "offset": 10,
+              "opcode": "0xb6",
+              "reference": "com/nuvio/app/features/streams/StreamItem.getTorrentSchemeUri:()Ljava/lang/String;"
+            },
+            {
+              "offset": 13,
+              "opcode": "0xb8",
+              "reference": "com/nuvio/app/features/streams/StreamModelsKt.access$extractTorrentSchemeFileIdx:(Ljava/lang/String;)Ljava/lang/Integer;"
+            }
+          ]
+        },
+        {
+          "name": "getP2pTrackers",
+          "descriptor": "()Ljava/util/List;",
+          "bytecode_hex": "2ab4003bc000cdb80121ba01340000b8013aba01400000b80143ba01480000b8013ab8014cb80150b0",
+          "references": [
+            {
+              "offset": 1,
+              "opcode": "0xb4",
+              "reference": "com/nuvio/app/features/streams/StreamItem.sources:Ljava/util/List;"
+            },
+            {
+              "offset": 4,
+              "opcode": "0xc0",
+              "reference": "java/lang/Iterable"
+            },
+            {
+              "offset": 7,
+              "opcode": "0xb8",
+              "reference": "kotlin/collections/CollectionsKt.asSequence:(Ljava/lang/Iterable;)Lkotlin/sequences/Sequence;"
+            },
+            {
+              "offset": 15,
+              "opcode": "0xb8",
+              "reference": "kotlin/sequences/SequencesKt.filter:(Lkotlin/sequences/Sequence;Lkotlin/jvm/functions/Function1;)Lkotlin/sequences/Sequence;"
+            },
+            {
+              "offset": 23,
+              "opcode": "0xb8",
+              "reference": "kotlin/sequences/SequencesKt.map:(Lkotlin/sequences/Sequence;Lkotlin/jvm/functions/Function1;)Lkotlin/sequences/Sequence;"
+            },
+            {
+              "offset": 31,
+              "opcode": "0xb8",
+              "reference": "kotlin/sequences/SequencesKt.filter:(Lkotlin/sequences/Sequence;Lkotlin/jvm/functions/Function1;)Lkotlin/sequences/Sequence;"
+            },
+            {
+              "offset": 34,
+              "opcode": "0xb8",
+              "reference": "kotlin/sequences/SequencesKt.distinct:(Lkotlin/sequences/Sequence;)Lkotlin/sequences/Sequence;"
+            },
+            {
+              "offset": 37,
+              "opcode": "0xb8",
+              "reference": "kotlin/sequences/SequencesKt.toList:(Lkotlin/sequences/Sequence;)Ljava/util/List;"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "class": "com/nuvio/app/features/streams/StreamBehaviorHints",
+      "jvm_major": 55,
+      "sha256": "d51355cb616ff76421d8c233048d25ed16ae96e6b046dbec4d2aa23ac28b90fc",
+      "fields": [
+        {
+          "name": "bingeGroup",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "notWebReady",
+          "descriptor": "Z"
+        },
+        {
+          "name": "videoHash",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "videoSize",
+          "descriptor": "Ljava/lang/Long;"
+        },
+        {
+          "name": "filename",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "proxyHeaders",
+          "descriptor": "Lcom/nuvio/app/features/streams/StreamProxyHeaders;"
+        },
+        {
+          "name": "$stable",
+          "descriptor": "I"
+        }
+      ],
+      "methods": []
+    },
+    {
+      "class": "com/nuvio/app/features/streams/StreamProxyHeaders",
+      "jvm_major": 55,
+      "sha256": "9ff0841652e19fc0d261f8e75f2ce707fb33484ebbd290793394d063fbbdbd2b",
+      "fields": [
+        {
+          "name": "request",
+          "descriptor": "Ljava/util/Map;"
+        },
+        {
+          "name": "response",
+          "descriptor": "Ljava/util/Map;"
+        },
+        {
+          "name": "$stable",
+          "descriptor": "I"
+        }
+      ],
+      "methods": []
+    },
+    {
+      "class": "com/nuvio/app/features/streams/StreamClientResolve",
+      "jvm_major": 55,
+      "sha256": "acaf6126d819041698d6ba6b8cd09a0cb33aa3a656c60253a37748213fb6b9af",
+      "fields": [
+        {
+          "name": "type",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "infoHash",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "fileIdx",
+          "descriptor": "Ljava/lang/Integer;"
+        },
+        {
+          "name": "magnetUri",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "sources",
+          "descriptor": "Ljava/util/List;"
+        },
+        {
+          "name": "torrentName",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "filename",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "mediaType",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "mediaId",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "mediaOnlyId",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "title",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "season",
+          "descriptor": "Ljava/lang/Integer;"
+        },
+        {
+          "name": "episode",
+          "descriptor": "Ljava/lang/Integer;"
+        },
+        {
+          "name": "service",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "serviceIndex",
+          "descriptor": "Ljava/lang/Integer;"
+        },
+        {
+          "name": "serviceExtension",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "isCached",
+          "descriptor": "Ljava/lang/Boolean;"
+        },
+        {
+          "name": "stream",
+          "descriptor": "Lcom/nuvio/app/features/streams/StreamClientResolveStream;"
+        },
+        {
+          "name": "$stable",
+          "descriptor": "I"
+        }
+      ],
+      "methods": []
+    },
+    {
+      "class": "com/nuvio/app/features/streams/StreamClientResolveStream",
+      "jvm_major": 55,
+      "sha256": "f3584440d518ebbde3b98c5375bde1060977ce1c05960170e5d9ab68134773d9",
+      "fields": [
+        {
+          "name": "raw",
+          "descriptor": "Lcom/nuvio/app/features/streams/StreamClientResolveRaw;"
+        },
+        {
+          "name": "$stable",
+          "descriptor": "I"
+        }
+      ],
+      "methods": []
+    },
+    {
+      "class": "com/nuvio/app/features/streams/StreamClientResolveRaw",
+      "jvm_major": 55,
+      "sha256": "4ec8246d40dc0aa490427b9bef23c3e092b5aff2b8c268b29a951979a024fccf",
+      "fields": [
+        {
+          "name": "torrentName",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "filename",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "size",
+          "descriptor": "Ljava/lang/Long;"
+        },
+        {
+          "name": "folderSize",
+          "descriptor": "Ljava/lang/Long;"
+        },
+        {
+          "name": "tracker",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "indexer",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "network",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "parsed",
+          "descriptor": "Lcom/nuvio/app/features/streams/StreamClientResolveParsed;"
+        },
+        {
+          "name": "$stable",
+          "descriptor": "I"
+        }
+      ],
+      "methods": []
+    },
+    {
+      "class": "com/nuvio/app/features/streams/StreamClientResolveParsed",
+      "jvm_major": 55,
+      "sha256": "9f23603e268d9b147c31921b201a6a42fe54ab134ca441ea33db71bcf7660015",
+      "fields": [
+        {
+          "name": "rawTitle",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "parsedTitle",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "year",
+          "descriptor": "Ljava/lang/Integer;"
+        },
+        {
+          "name": "resolution",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "seasons",
+          "descriptor": "Ljava/util/List;"
+        },
+        {
+          "name": "episodes",
+          "descriptor": "Ljava/util/List;"
+        },
+        {
+          "name": "quality",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "hdr",
+          "descriptor": "Ljava/util/List;"
+        },
+        {
+          "name": "codec",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "audio",
+          "descriptor": "Ljava/util/List;"
+        },
+        {
+          "name": "channels",
+          "descriptor": "Ljava/util/List;"
+        },
+        {
+          "name": "languages",
+          "descriptor": "Ljava/util/List;"
+        },
+        {
+          "name": "group",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "network",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "edition",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "duration",
+          "descriptor": "Ljava/lang/Long;"
+        },
+        {
+          "name": "bitDepth",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "extended",
+          "descriptor": "Ljava/lang/Boolean;"
+        },
+        {
+          "name": "theatrical",
+          "descriptor": "Ljava/lang/Boolean;"
+        },
+        {
+          "name": "remastered",
+          "descriptor": "Ljava/lang/Boolean;"
+        },
+        {
+          "name": "unrated",
+          "descriptor": "Ljava/lang/Boolean;"
+        },
+        {
+          "name": "$stable",
+          "descriptor": "I"
+        }
+      ],
+      "methods": []
+    },
+    {
+      "class": "com/nuvio/app/features/p2p/P2pStreamRequest",
+      "jvm_major": 55,
+      "sha256": "5a2b3da5cd24de32d75164f58d79aa7b4987d4927d263af05c68caf721eda935",
+      "fields": [
+        {
+          "name": "infoHash",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "fileIdx",
+          "descriptor": "Ljava/lang/Integer;"
+        },
+        {
+          "name": "filename",
+          "descriptor": "Ljava/lang/String;"
+        },
+        {
+          "name": "trackers",
+          "descriptor": "Ljava/util/List;"
+        },
+        {
+          "name": "$stable",
+          "descriptor": "I"
+        }
+      ],
+      "methods": []
+    }
+  ]
+}

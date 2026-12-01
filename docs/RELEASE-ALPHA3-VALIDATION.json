@@ -1,0 +1,102 @@
+{
+  "version": "v0.1.0-alpha.3",
+  "build_marker": "Xbox UI8.1 - 01.12.2026",
+  "verified_at_utc": "2026-12-01T21:07:30.716976+00:00",
+  "xdk_release_rebuild_passed": true,
+  "xdk_dependency_builds_passed": true,
+  "video_library_revision_verified": true,
+  "host_suites": {
+    "core": {
+      "passed": true,
+      "exit_code": 0,
+      "log": "VisualStudio2010\\obj\\alpha3-core.log"
+    },
+    "auth": {
+      "passed": true,
+      "exit_code": 0,
+      "log": "VisualStudio2010\\obj\\alpha3-auth.log"
+    },
+    "cloud": {
+      "passed": true,
+      "exit_code": 0,
+      "log": "VisualStudio2010\\obj\\alpha3-cloud.log"
+    },
+    "http": {
+      "passed": true,
+      "exit_code": 0,
+      "fixture": "synthetic loopback byte stream; Range, redirects, chunking and failures"
+    },
+    "torrent": {
+      "passed": true,
+      "exit_code": 0,
+      "log": "VisualStudio2010\\obj\\alpha3-torrent.log"
+    }
+  },
+  "http_tls_fixture": "Loopback plaintext stand-in tests redirect header policy; real TLS/certificates are not tested",
+  "vmx_audit": {
+    "instruction_words": 2004992,
+    "forbidden_opcode_hits": 0
+  },
+  "xex_magic": "XEX2",
+  "release_copy_matches": true,
+  "freshness_verified": true,
+  "physical_console_playback_tested": false,
+  "reported_playback_failure_resolved": false,
+  "native_vorbis_added": false,
+  "native_opus_added": false,
+  "tls_library": "mbedTLS 2.16.12",
+  "files": {
+    "VisualStudio2010/Release/NUVIO.xex": {
+      "sha256": "eb7e84bf191913fc44dc43490889aff7406419e754cbc89f913cb328ee515439",
+      "bytes": 10563584
+    },
+    "VisualStudio2010/bin/Release/NUVIO.exe": {
+      "sha256": "3e2a5993260ba197379ee6ce9515767c5afc0d70d8eb16891777b5ffa8f7fa53",
+      "bytes": 10761728
+    },
+    "VisualStudio2010/src/NuvioNativeBackend.cpp": {
+      "sha256": "3ad85cefda039ef1ec4a11de32798f552b0ba34396c1e75d62f4dce5404b2f2a",
+      "bytes": 70949
+    },
+    "VisualStudio2010/src/XboxMain.cpp": {
+      "sha256": "50c50a9763532e2104623752dd6c9427cac8f51935fe272b3169d462c7df0029",
+      "bytes": 97591
+    },
+    "VisualStudio2010/tests/NuvioCloudTests.cpp": {
+      "sha256": "9403a338ddafa3b944704128fef14f9695aa13eacd58f483e5a38d0a66b2b7ca",
+      "bytes": 15810
+    },
+    "VisualStudio2010/tests/NuvioHttpTests.cpp": {
+      "sha256": "66f362b7345928050a279fe16bb94f7d90eddd20d106df630ebd8faafd55fb44",
+      "bytes": 3550
+    },
+    "VisualStudio2010/ThirdParty/x360-homebrew-libs/video/ffglue.c": {
+      "sha256": "446b568adf1d5745e13944208eb32471d21be25c6f1332f21ff04423605ab542",
+      "bytes": 19492
+    },
+    "VisualStudio2010/ThirdParty/x360-homebrew-libs/video/ffglue.h": {
+      "sha256": "14f534fdeb9c8c1d4162cf4e3513ec653cc30584dc6ebee60a60f9012e4b00c2",
+      "bytes": 5435
+    },
+    "VisualStudio2010/ThirdParty/x360-homebrew-libs/https/Http.cpp": {
+      "sha256": "5aae0bc3c20d21a77a63f665f367ac497aa606eed5e88a99345279ab801bbcc0",
+      "bytes": 26392
+    },
+    "tools/http_fixture.py": {
+      "sha256": "7f8378e2e8dd1defab498c8d8d7a0f73404f8e62d950dbde13291ebccaf7571b",
+      "bytes": 2863
+    },
+    "tools/prepare_release.py": {
+      "sha256": "43d3d3da4a140dedb0da5a5ea909358b02a29c19c5868a5eeeb0a4a804d5a68a",
+      "bytes": 4681
+    },
+    "tools/inspect_nuvio_desktop.py": {
+      "sha256": "0bd89823e254d70fb4258f8d744f9264288968bd6137e65d5426119bbd8bb2a2",
+      "bytes": 6459
+    },
+    "docs/PLAYBACK-CHECKLIST.md": {
+      "sha256": "34664520df7dc6beede948807cff830e2d293dfbdf0a0a60c6675cf70cb0a6b5",
+      "bytes": 4379
+    }
+  }
+}

@@ -576,8 +576,14 @@ bool Http::Stream::Open( const std::string& urlStr, const std::string& extraHead
         sprintf_s( portStr, ":%d", url.port );
         hostHeader += portStr;
     }
+    // Many CDNs (Cloudflare, debrid hosts) refuse requests that carry no User-Agent.
+    std::string sendHeaders = extraHeaders;
+    if( !sendHeaders.empty() && sendHeaders[sendHeaders.size() - 1] != '\n' )
+        sendHeaders += "\r\n";
+    if( ToLower( sendHeaders ).find( "user-agent:" ) == std::string::npos )
+        sendHeaders += "User-Agent: Mozilla/5.0 (Xbox 360; NuvioXbox360)\r\n";
     std::string req = "GET " + url.path + " HTTP/1.1\r\nHost: " + hostHeader + "\r\nConnection: close\r\n" +
-                      extraHeaders;
+                      sendHeaders;
     if( offset > 0 )
     {
         char range[64];
@@ -634,9 +640,11 @@ bool Http::Stream::Open( const std::string& urlStr, const std::string& extraHead
         else if(location[0]=='/')location=std::string(url.https?"https://":"http://")+hostHeader+location;
         else if(location.find("://")==std::string::npos)
             location=std::string(url.https?"https://":"http://")+hostHeader+url.path.substr(0,url.path.find_last_of('/')+1)+location;
-        Url next;if(!next.Parse(location)|| (url.https&&!next.https)) {error="Unsafe video redirect";Close();return false;}
+        // https -> http is allowed for video: some CDNs redirect to a plain-HTTP edge node. Only
+        // User-Agent/Referer/Accept are forwarded across hosts (see below), never credentials.
+        Url next;if(!next.Parse(location)) {error="Bad video redirect";Close();return false;}
         std::string forwarded=extraHeaders;
-        if(next.host!=url.host||next.port!=url.port) {
+        if(next.host!=url.host||next.port!=url.port||next.https!=url.https) {
             forwarded.clear();size_t start=0;
             while(start<extraHeaders.size()) {
                 size_t end=extraHeaders.find("\r\n",start);if(end==std::string::npos)end=extraHeaders.size();
@@ -647,7 +655,12 @@ bool Http::Stream::Open( const std::string& urlStr, const std::string& extraHead
         }
         Close();return Open(location,forwarded,offset,error,redirects+1);
     }
-    if(offset>0&&m_status==200) {error="Video server does not support HTTP ranges";Close();return false;}
+    // A server that ignores Range answers 200 with the whole file. For a static file of moderate
+    // size, read and discard up to the requested offset instead of failing outright.
+    const __int64 kMaxSkipBytes = 24 * 1024 * 1024;
+    const bool skipToOffset = offset > 0 && m_status == 200 && !m_chunked &&
+                              contentLength >= offset && offset <= kMaxSkipBytes;
+    if(offset>0&&m_status==200&&!skipToOffset) {error="Video server does not support HTTP ranges";Close();return false;}
     if( m_status != 200 && m_status != 206 )
     {
         char buf[48];
@@ -664,6 +677,22 @@ bool Http::Stream::Open( const std::string& urlStr, const std::string& extraHead
     if( m_totalSize < 0 && m_status == 200 )
         m_totalSize = contentLength;
 
+    if( skipToOffset )
+    {
+        char scratch[8192];
+        __int64 left = offset;
+        while( left > 0 )
+        {
+            int n = Read( scratch, (int)min( (__int64)sizeof( scratch ), left ) );
+            if( n <= 0 )
+            {
+                error = "Video server does not support HTTP ranges";
+                Close();
+                return false;
+            }
+            left -= n;
+        }
+    }
     return true;
 }
 
