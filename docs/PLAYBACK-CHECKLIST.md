@@ -2,6 +2,10 @@
 
 Updated December 1, 2026 — v0.1.0-alpha.3 / Xbox UI8.1.
 
+For the complete prioritized backlog, see [the project checklist](CHECKLIST.md).
+The newest local build enables file diagnostics; those source changes are not
+included in the published alpha.3 release yet.
+
 The reported video-loading failure remains open in
 [issue #4](https://github.com/heltindev/NuvioXbox360/issues/4).
 Incompatible sources are a possible contributor. We have not established that
@@ -65,8 +69,12 @@ mbedTLS or bypass certificate validation.
   URL whitespace handling and tracker deduplication in independent C++.
 - [x] Review the additional local extraction: 7,568 signature/constant stubs and
   278 resource files were supplied. They are not complete Java/Kotlin source.
-- [ ] Run a real JVM decompiler on the installed app JAR to recover readable
-  method bodies, retaining a clear provenance record.
+- [x] Run CFR on the desktop app JAR and generate 2,751 Java reference files.
+- [ ] Recover the 60 failed methods in 42 files, including
+  `P2pStreamingEngine.startStreamLocked`.
+- [ ] Review 435 files containing unstructured-control-flow warnings and separate
+  actual theme colors from Compose bit masks. Generated files are not complete
+  recovered or verified compilable source.
 - [ ] Review resulting business logic before porting additional screens/flows.
 - [ ] Validate each native adaptation against desktop behavior and Xbox limits.
 
@@ -74,6 +82,15 @@ The local `NUVIO_PC_CODIGO_FONTE` reference extraction and installation archives
 are excluded from publication. The independent inspector, selected evidence,
 adapted Xbox source and regression tests are included. See
 [desktop findings](DESKTOP-REVERSE-ENGINEERING.md).
+
+## Experimental GPU decoder
+
+- [ ] Adapt the TubeBox360 H.264/XAV path to the native player while retaining
+  FFmpeg demuxing and a software fallback.
+- [ ] Validate dashboard-component compatibility, threading, shutdown and known
+  stalls before enabling 1080p sources.
+
+No GPU integration or 1080p hardware result is claimed by the current build.
 
 ## Release validation and hardware follow-up
 
