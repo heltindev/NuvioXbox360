@@ -38,3 +38,9 @@ __pycache__/
 /ffmpeg360-h264-xenon-main/
 /NUVIO_PC_CODIGO_FONTE/
 /*.rar
+
+# Private local reference materials and patch backups
+/REFERENCIANUVIO/
+/_backup_*/
+*.bak_*
+/_patch_*.ps1

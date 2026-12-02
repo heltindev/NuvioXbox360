@@ -9,7 +9,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = 'v0.1.0-alpha.3'
-EXCLUDED = {'.git', '.vs', 'bin', 'obj', 'build', 'Debug', 'Release', '__pycache__', 'dist', 'ffmpeg360-h264-xenon-main', 'NUVIO_PC_CODIGO_FONTE'}
+EXCLUDED = {'.git', '.vs', 'bin', 'obj', 'build', 'Debug', 'Release', '__pycache__', 'dist', 'ffmpeg360-h264-xenon-main', 'NUVIO_PC_CODIGO_FONTE', 'REFERENCIANUVIO'}
 BINARY_BUILD = {'.obj', '.lib', '.exe', '.dll', '.pdb', '.idb', '.ilk', '.xdb', '.tlog', '.pyc', '.log', '.xex'}
 PRIVATE_FILES = {'nuvio.cfg', 'nuvio_session.dat', 'nuvio_session.dat.tmp',
                  'nuvio_home.cache', 'nuvio_search.cache', 'nuvio_last_torrent.meta'}
@@ -17,7 +17,9 @@ PRIVATE_FILES = {'nuvio.cfg', 'nuvio_session.dat', 'nuvio_session.dat.tmp',
 def source_files():
     for file in ROOT.rglob('*'):
         relative = file.relative_to(ROOT)
-        if not file.is_file() or any(part in EXCLUDED for part in relative.parts):
+        if not file.is_file() or any(part in EXCLUDED or part.startswith("_backup_") for part in relative.parts):
+            continue
+        if '.bak_' in file.name or file.name.startswith('_patch_'):
             continue
         if file.suffix.lower() in BINARY_BUILD or file.name.lower() in PRIVATE_FILES or file.suffix.lower() in ('.cache', '.dat', '.meta'):
             continue

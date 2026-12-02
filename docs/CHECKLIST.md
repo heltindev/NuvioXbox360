@@ -1,10 +1,23 @@
-# Checklist
+# Checklist — NuvioXbox360
 
- — NuvioXbox360
-
-Updated December 1, 2026. The video-loading failure remains under investigation.
+Updated December 1, 2026. Initial 720p playback works according to the maintainer; general stability and 1080p remain unresolved.
 
 The Xbox project already includes an experimental native BitTorrent client. The newer local build reportedly enables diagnostic logging; these changes are not part of the alpha.3 release. Desktop decompilation remains partial and the GPU decoder is not integrated.
+
+
+## Current product priorities (December 1)
+
+- [x] Local prototype: background single-magnet download, progress, cancel and completed-file lookup; title filter hides HEVC/x265, 10-bit and 2K/4K/8K, routes 1080p to download only. Not published or hardware-validated.
+- [ ] Review and test the prototype before synchronizing it; add 720p/1080p/eligible 4K download choices, queue, persistent resume, speed/ETA, retry and completed-file management.
+- [ ] Verify HDD/USB destination, available space, filesystem size limits, piece integrity and partial-file recovery.
+- [ ] Hide known HEVC/H.265/x265 and 10-bit links by default using title and structured codec metadata; verify actual formats at runtime.
+- [ ] Integrate optional conversion to 720p for incompatible authorized files; higher-resolution downloads do not imply native playback.
+- [ ] Redesign all screens using local Nuvio desktop visual references, including QR login, profiles, home, search, source picker, player, Downloads and all Settings categories.
+- [ ] Add persistent catalog and artwork cache with cached-first rendering, background refresh, TTL/eviction, account/profile/add-on scoping, atomic writes and clear-cache control.
+- [ ] Improve reported 720p frame drops (~11% in maintainer report); verify audio sync, memory and long sessions.
+- [ ] Prioritize subtitles; GPU decoder, extra audio codecs, TLS 1.3, PIN and broad decompiler review are secondary unless needed.
+
+See [prioritized roadmap](../ROADMAP.md). The local reference directory is excluded from public source packages.
 
 ## 1. Priority: investigate video-loading failure
 
