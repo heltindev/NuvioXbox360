@@ -13,6 +13,16 @@
 
 > **Experimental software — still in development.** Some videos may not open, load slowly or pause to buffer. This is not an official Microsoft or NuvioMedia app.
 
+
+## Performance Update development preview (UI8.7)
+
+The new **Settings > Media > Performance & Streaming** section includes real
+profile, resolution, buffer/cache and discovery controls, theoretical estimates
+and a live playback benchmark. See [controls, profiles and current limits](docs/PERFORMANCE-STREAMING.md)
+and [validation](docs/UI87-VALIDATION.json). This development build is packaged
+locally as v1.1.0-preview.1 and needs physical-console testing.
+The published standard release below remains v1.0.0.
+
 ## Download
 
 | Version | Status |

@@ -7,6 +7,7 @@
 #include "NuvioNetwork.h"
 #include "NuvioPlayback.h"
 #include "StreamCompat.h"
+#include "NuvioPerformance.h"
 #include "Http.h"
 #if defined(_MSC_VER) && _MSC_VER < 1900
 // picojson's current header uses C++11 noexcept; XDK/VS2010 speaks C++03.
@@ -865,14 +866,15 @@ static bool ExplicitCompatibleHints(const picojson::value &stream) {
     const picojson::value *shapes[]={&stream,&StreamParsed(stream),&Field(stream,"video")};
     for(size_t i=0;i<sizeof(shapes)/sizeof(shapes[0]);++i) {
         const int width=AsInt(Field(*shapes[i],"width"),0),height=AsInt(Field(*shapes[i],"height"),0);
+        if(width>NuvioPerformance::MaxWidth(NuvioPerformance::Current())||height>NuvioPerformance::Current().maxHeight)return false;
         if(width>1280||height>720||AsInt(Field(*shapes[i],"bitDepth"),8)>8)return false;
         if(width>0&&height>=144&&height<=720)sized=true;
         const std::string resolution=AsString(Field(*shapes[i],"resolution"));
         if(!resolution.empty()&&resolution.find_first_not_of("0123456789")==std::string::npos) {
-            const int value=std::atoi(resolution.c_str());if(value>720)return false;if(value>=144)sized=true;
+            const int value=std::atoi(resolution.c_str());if(value>NuvioPerformance::Current().maxHeight)return false;if(value>=144)sized=true;
         }
     }
-    return h264&&sized&&ClassifyTier(hint)==TIER_PLAY;
+    return h264&&sized&&ClassifyTier(hint)==TIER_PLAY&&NuvioPerformance::ResolutionHints(hint,NuvioPerformance::Current());
 }
 
 static std::string Sources(const std::string &id, int episode) {

@@ -1,12 +1,12 @@
-NUVIO v1.0.0 / Xbox UI8.6 - CURRENT RELEASE
+NUVIO v1.1.0-preview.1 / Xbox UI8.7 - PERFORMANCE TEST BUILD
 
-1. Extract NUVIO-v1.0.0-Xbox360.zip.
+1. Extract NUVIO-v1.1.0-preview.1-Xbox360.zip.
 2. Copy the entire Nuvio folder to Hdd1:\Apps\Nuvio\ or Usb0:\Apps\Nuvio\.
 3. Open Nuvio\NUVIO.xex in Aurora or XeXMenu on an RGH/JTAG Xbox 360.
 4. If Aurora needs default.xex, rename the executable on the Xbox only.
    Do not keep two executables in the app folder.
 5. Sign in with the official QR flow and choose your cloud profile.
-6. Confirm Xbox UI8.6 - 02.12.2026 in Settings.
+6. Confirm Xbox UI8.7 - Performance Update in Settings.
 
 Keep the folder writable. The app creates its cache, settings, local watch
 history, session and error log next to the executable as needed.
@@ -30,10 +30,15 @@ Target H.264/AVC 8-bit SDR up to 720p, preferably AAC stereo.
 No PC bridge is required for supported native playback.
 No movie download queue or native 1080p/4K playback.
 
-Earlier 720p console playback was reported working. UI8.6 passed host tests
+Earlier 720p console playback was reported working. UI8.7 passed host tests
 and the Xbox build, but its changes still need testing on a real console.
 Some sources can still fail due to unavailable peers, metadata or formats.
 See README.md and docs/UI85-HARDWARE-ACCEPTANCE.md for remaining tasks.
 Corresponding source and SHA-256 checksums are included in the release Assets.
-Current and latest release: https://github.com/heltindev/NuvioXbox360/releases/latest
-Version tag: https://github.com/heltindev/NuvioXbox360/releases/tag/v1.0.0
+Published standard release: https://github.com/heltindev/NuvioXbox360/releases/latest
+Published standard tag: https://github.com/heltindev/NuvioXbox360/releases/tag/v1.0.0
+
+Performance settings: Settings > Media > Performance & Streaming.
+LB/RB switches section; Left/Right or A edits supported settings.
+Enable the live benchmark, then play a video. Pending features are read-only.
+Settings apply to the next video. See docs/PERFORMANCE-STREAMING.md.

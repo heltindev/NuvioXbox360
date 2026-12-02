@@ -108,6 +108,14 @@ int main() {
     picojson::object strictHint;
     strictHint["name"]=picojson::value("720p");assert(!ExplicitCompatibleHints(picojson::value(strictHint)));
     strictHint["name"]=picojson::value("H264 720p");assert(ExplicitCompatibleHints(picojson::value(strictHint)));
+    NuvioPerformance::Current().maxHeight=480;
+    assert(!ExplicitCompatibleHints(picojson::value(strictHint)));
+    strictHint["name"]=picojson::value("H264 480p");
+    assert(ExplicitCompatibleHints(picojson::value(strictHint)));
+    strictHint["width"]=picojson::value(1280.0);strictHint["height"]=picojson::value(536.0);
+    assert(!ExplicitCompatibleHints(picojson::value(strictHint)));
+    strictHint.erase("width");strictHint.erase("height");NuvioPerformance::Current()=NuvioPerformance::Options();
+
     strictHint["name"]=picojson::value("H264 1080p");assert(!ExplicitCompatibleHints(picojson::value(strictHint)));
     strictHint["name"]=picojson::value("H264");strictHint["resolution"]=picojson::value(720.0);assert(ExplicitCompatibleHints(picojson::value(strictHint)));
     strictHint["height"]=picojson::value(1080.0);assert(!ExplicitCompatibleHints(picojson::value(strictHint)));
