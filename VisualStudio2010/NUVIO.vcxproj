@@ -85,6 +85,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\NuvioApp.h" />
+    <ClInclude Include="src\NuvioTranslations.inc" />
     <ClInclude Include="src\NuvioTorrent.h" />
     <ClInclude Include="src\NuvioCatalog.h" />
     <ClInclude Include="src\NuvioGraphics.h" />
@@ -113,7 +114,7 @@
     <Exec Command="python &quot;$(ProjectDir)..\tools\audit_xenon_vmx.py&quot; &quot;$(OutDir)$(TargetName).exe&quot; --report &quot;$(ProjectDir)obj\xenon-app-opcodes.json&quot;" />
     <MakeDir Directories="$(ProjectDir)Release" />
     <Copy SourceFiles="$(OutDir)$(TargetName).xex" DestinationFiles="$(ProjectDir)Release\NUVIO.xex" />
-    <Message Importance="high" Text="Xbox UI8.4 ready: $(ProjectDir)Release\NUVIO.xex" />
+    <Message Importance="high" Text="Xbox UI8.5 ready: $(ProjectDir)Release\NUVIO.xex" />
   </Target>
   <ImportGroup Label="ExtensionTargets" />
 </Project>

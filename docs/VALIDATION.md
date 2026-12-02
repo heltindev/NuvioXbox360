@@ -1,5 +1,19 @@
 # Validation and its limits
 
+## UI8.5 development - December 1, 2026
+
+The latest inspected UI8.3 hardware log contains successful 1280x528 H.264/AAC
+playback (41 dropped of 2,453 decoded frames, about 1.67%) and other source opens
+that failed before receiving video bytes. Its successful startup took about
+41.4 seconds. Earlier baseline statements below are historical.
+
+The new UI8.5 build changes source synchronization/fairness, DHT startup,
+artwork/avatar handling, season selection, local watch history and UI language.
+See [implementation and limits](UI85-IMPLEMENTATION.md),
+[machine-readable validation](UI85-VALIDATION.json) and
+[pending hardware checks](UI85-HARDWARE-ACCEPTANCE.md). Host tests and a passing
+XDK build do not establish physical-console behavior of this new executable.
+
 ## December 1, 2026 — hardware milestone
 
 The maintainer reports that 720p videos now load and play on the physical console using the latest development build; 1080p does not. No sanitized console log, codec details, duration or performance measurements were independently inspected for this report. Historical release results below are retained; repeatability and compatibility remain pending.

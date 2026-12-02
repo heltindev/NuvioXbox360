@@ -1,5 +1,25 @@
 # NUVIO for Xbox 360
 
+## UI8.5 development - staged reliability and navigation fixes
+
+December 1, 2026: the maintainer reports smooth 720p playback after startup, with
+some sources still failing to open. The inspected UI8.3 log distinguishes a
+successful H.264/AAC start from failures with no connected TCP peers or video data.
+
+- Refresh cloud add-on flags before source discovery; interleave compatible
+  results so one provider cannot hide later providers such as Brazuca.
+- Try new DHT peers in smaller batches, reuse verified torrent metadata, request
+  smaller poster images and preserve/retry profile photos through playback.
+- Select series seasons with LB/RB; retain explicit indexes for later episodes.
+- Local per-account/profile Continue Watching, progress bars, episode resume and
+  Y on Details to start over. This history is not synchronized to other devices.
+- English by default; Settings > Appearance > Language enables Portuguese (Brazil).
+
+Implementation, bounds and test evidence: [UI8.5 changes](docs/UI85-IMPLEMENTATION.md),
+[validation](docs/UI85-VALIDATION.json), [hardware checklist](docs/UI85-HARDWARE-ACCEPTANCE.md).
+The new XEX still needs console testing; real provider availability and startup
+speed are not established by host tests. Published alpha.3 remains unchanged.
+
 Experimental, unofficial native media client for Xbox 360 RGH/JTAG. Published release: **v0.1.0-alpha.3 / UI8.1**.
 
 **Development milestone (December 1, 2026): 720p video playback reported working on a physical Xbox 360.** Native 1080p playback still fails. The latest UI8.1 hardware log recorded 77 dropped frames out of 1,827 decoded (~4.2%), repeated buffer starvation and peer metadata failures. Stable playback across formats and sources remains a goal. Published alpha.3 is older than these development builds.
@@ -44,7 +64,7 @@ Experimental, unofficial native media client for Xbox 360 RGH/JTAG. Published re
 2. For UI8.4 source builds, copy only the generated `NUVIO.xex` (rename to `default.xex` on the Xbox if required for Aurora scanning) to a writable folder such as `Hdd1:\Apps\Nuvio\`. Add the parent Apps folder to Aurora > Content > Manage Paths and rescan; choose the Homebrew/Applications filter. Older releases can still be launched manually through XeXMenu.
 3. Sign in through the official QR flow and select a profile.
 
-Published release marker: `Xbox UI8.1 - 01.12.2026`. Development marker: `Xbox UI8.4 - 01.12.2026`. Homebrew Title ID: `4E560360` (project-local; Aurora detection still requires verification). Prefer H.264/AVC 8-bit SDR up to 720p with AAC stereo for playback. Use only media and torrents you are authorized to access.
+Published release marker: `Xbox UI8.1 - 01.12.2026`. Development marker: `Xbox UI8.5 - 01.12.2026`. Homebrew Title ID: `4E560360` (project-local; Aurora detection still requires verification). Prefer H.264/AVC 8-bit SDR up to 720p with AAC stereo for playback. Use only media and torrents you are authorized to access.
 
 ## Development checklist
 

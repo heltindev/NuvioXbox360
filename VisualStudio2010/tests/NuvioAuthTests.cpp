@@ -1,5 +1,6 @@
 // Test the actual backend against an isolated mock HTTP server/transport.
 #define NUVIO_BACKEND_TEST
+#define NUVIO_TEST_SESSION_PERSIST // isolated obj/AuthTests path, never a real session
 #include "../src/NuvioNativeBackend.cpp"
 #include "../ThirdParty/x360-homebrew-libs/https/HttpRequestHeaders.h"
 #include <cassert>
@@ -32,6 +33,7 @@ static std::string ReadCache() {
 static void Boot() { NuvioNativeShutdown(); assert(NuvioNativeStartup()); }
 
 int main() {
+    _set_error_mode(_OUT_TO_STDERR);_set_abort_behavior(0,_WRITE_ABORT_MSG|_CALL_REPORTFAULT);
     CreateDirectoryA("obj", NULL); CreateDirectoryA("obj/AuthTests", NULL);
     ClearSession();
     // The original 406 regression: exactly one Accept when caller sets JSON.

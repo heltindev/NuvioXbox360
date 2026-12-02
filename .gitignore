@@ -31,6 +31,10 @@ nuvio_session.dat.tmp
 nuvio_home.cache
 nuvio_search.cache
 nuvio_last_torrent.meta
+nuvio_watch_*.dat
+nuvio_watch_*.dat.tmp
+nuvio_ui.cfg
+nuvio_ui.cfg.tmp
 *.local
 
 # Helper scripts

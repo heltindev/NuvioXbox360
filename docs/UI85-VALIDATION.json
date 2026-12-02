@@ -1,0 +1,32 @@
+{
+  "development_marker": "Xbox UI8.5 - 01.12.2026",
+  "validation_date": "2026-12-01",
+  "hardware_validation": "pending for UI8.5; UI8.3 user log inspected",
+  "tests": {
+    "core": "pass: navigation, language default/persistence, common message localization, settings route",
+    "cloud": "pass: enabled flag refresh, fail closed, provider fairness, later seasons, scoped local history, image size/cache/avatar regressions",
+    "authentication": "pass: isolated mock persistence, restore, transient errors, token rotation, logout",
+    "torrent_unit": "pass: SHA-1, bencode, magnets",
+    "torrent_integration": "pass: standard, multifile, fragmented/out-of-order metadata, rejecting peer, corrupt piece, seek and abort",
+    "xbox_release": "pass: VS2010/XDK Release Xbox 360",
+    "opcode_audit": {
+      "instruction_words": 2028288,
+      "forbidden_hits": 0
+    }
+  },
+  "artifact": {
+    "path": "VisualStudio2010/Release/NUVIO.xex",
+    "size_bytes": 10694656,
+    "sha256": "c7fb6a137be1bf344160c7624da97b20b6d7dda0cca56f044970e86aa4dd7d7a",
+    "xex_header": "XEX2",
+    "only_deployment_executable": true,
+    "modified_utc": "2026-12-02T02:07:15.114544+00:00"
+  },
+  "limits": [
+    "No UI8.5 physical-console latency or provider availability validation",
+    "No binary GitHub release published",
+    "Local watch history only; no cloud progress sync",
+    "Up to 240 episodes displayed per season; pagination pending",
+    "ASCII Portuguese; provider-supplied text is independent"
+  ]
+}

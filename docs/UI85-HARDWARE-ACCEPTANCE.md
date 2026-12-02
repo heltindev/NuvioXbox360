@@ -40,7 +40,7 @@
 
 ## Release gate
 
-- [ ] Core/cloud/torrent tests and Xbox XDK Release build pass.
-- [ ] Opcode audit passes; deployment directory has only NUVIO.xex.
+- [x] Core/cloud/authentication/torrent tests and Xbox XDK Release build pass (UI8.5 host validation; see UI85-VALIDATION.json).
+- [x] Opcode audit passes; deployment directory has only NUVIO.xex (UI8.5).
 - [ ] Hardware validation is recorded before publishing a binary release.
 - [ ] Never commit logs with account/network data, session tokens, configured source URLs, or torrent metadata.

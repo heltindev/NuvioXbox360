@@ -1,6 +1,7 @@
 
 #ifndef NUVIO_APP_H
 #define NUVIO_APP_H
+#include <string>
 
 // C++98 state and controller navigation, shared by Xbox 360 and PC tests.
 // Cloud profiles use the official Nuvio profile index; local profiles remain local.
@@ -22,7 +23,8 @@ enum NuvioScreen {
     NUVIO_SCREEN_PLAYER,
     NUVIO_SCREEN_P2P_SETTINGS,
     NUVIO_SCREEN_ACCOUNT,
-    NUVIO_SCREEN_RESTORE
+    NUVIO_SCREEN_RESTORE,
+    NUVIO_SCREEN_LANGUAGE
 };
 
 enum NuvioCatalogMode {
@@ -114,6 +116,13 @@ struct NuvioState {
 };
 
 void NuvioInitialize(NuvioState *state);
+// UI language only; provider metadata and source audio are independent.
+int NuvioLanguage(); // 0 English (default), 1 Portuguese (Brazil)
+void NuvioSetLanguage(int language);
+bool NuvioLanguageLoad(const char *path);
+bool NuvioLanguageSave(const char *path);
+const char *NuvioTranslate(const char *english);
+std::string NuvioLocalizeMessage(const std::string &message);
 void NuvioMoveHorizontal(NuvioState *state, int direction);
 void NuvioMoveVertical(NuvioState *state, int direction, int rowCount);
 void NuvioSelect(NuvioState *state, int catalogIndex);
