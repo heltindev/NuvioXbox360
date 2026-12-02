@@ -1,30 +1,23 @@
 # NUVIO for Xbox 360
 
-## UI8.6 testing build
+**Current and latest release: [v1.0.0](https://github.com/heltindev/NuvioXbox360/releases/tag/v1.0.0) / Xbox UI8.6.**
 
-The current published experimental release below is alpha.4/UI8.5. The new UI8.6
-source and local test package address the reported regressions: landscape Continue
-Watching, shuffled movie hero, separate add-on groups, stricter H.264/720p hints,
-failed-source suppression, larger verified torrent/packet buffers, timestamp-based
-buffer progress, catalog title/resolution in the player, and a dimmed Home loader.
+[Download the Xbox ZIP](https://github.com/heltindev/NuvioXbox360/releases/download/v1.0.0/NUVIO-v1.0.0-Xbox360.zip) · [Latest release](https://github.com/heltindev/NuvioXbox360/releases/latest) · [All releases](https://github.com/heltindev/NuvioXbox360/releases)
 
-Host checks and XDK build passed; this build needs a new console test. See
-[changes and limits](docs/UI86-CHANGES.md) and [validation](docs/UI86-VALIDATION.json).
-Unknown source formats are hidden; peer availability cannot be guaranteed.
-
-Experimental, unofficial native media client for Xbox 360 RGH/JTAG.
-
-**Current experimental release: v0.1.0-alpha.4 / Xbox UI8.5.**
-[Download the Xbox ZIP](https://github.com/heltindev/NuvioXbox360/releases/download/v0.1.0-alpha.4/NUVIO-v0.1.0-alpha.4-Xbox360.zip) · [All releases](https://github.com/heltindev/NuvioXbox360/releases)
+Unofficial native media client for Xbox 360 RGH/JTAG. Version 1.0.0 is the current
+standard release, replacing the alpha releases. The executable identifies itself
+as **Xbox UI8.6 - 02.12.2026** in Settings.
 
 720p playback has been reported working on a physical console with an earlier
-UI8.3 build. Some sources still fail to open or take a long time to start.
-**UI8.5 has passed host tests and the Xbox XDK build; its new behavior still
-needs physical-console testing.** This is an experimental pre-release.
+build. UI8.6 host tests, the XDK Release build and opcode audit passed. Validation
+of this build on a physical console is still pending; some sources may fail or
+start slowly. Version 1.0.0 does not guarantee compatibility or availability of
+every provider link. See [changes and limits](docs/UI86-CHANGES.md) and
+[validation](docs/UI86-VALIDATION.json).
 
 ## Install or update
 
-1. Download `NUVIO-v0.1.0-alpha.4-Xbox360.zip` from the release Assets.
+1. Download `NUVIO-v1.0.0-Xbox360.zip` from the release Assets.
 2. Extract it on your PC. The ZIP contains a **Nuvio folder**, with
    `NUVIO.xex`, installation instructions and license/documentation files inside.
 3. Copy the **entire Nuvio folder** to a writable location on the console,
@@ -33,7 +26,7 @@ needs physical-console testing.** This is an experimental pre-release.
    directory to the content scan paths and rescan. If your setup requires
    `default.xex`, rename the executable on the Xbox; keep only one executable.
 5. Sign in using the official QR flow, select your cloud profile, and check
-   **Xbox UI8.5 - 01.12.2026** in Settings.
+   **Xbox UI8.6 - 02.12.2026** in Settings.
 
 For updates, back up your existing app folder and replace the executable and
 bundled documentation. **Keep your existing session, preferences, watch history
@@ -46,16 +39,17 @@ The application may create `NuvioCache/`, `nuvio_session.dat`,
 Keeping the executable in its own writable folder keeps these files together.
 Do not share your session or configured provider URLs; redact logs before posting.
 
-## What changed in UI8.5
+## What changed in v1.0.0 (UI8.6)
 
 | Area | Implemented change | Still to verify on Xbox |
 | --- | --- | --- |
-| Add-ons | Refresh cloud enable/disable flags before source lookup; interleave compatible results so one provider cannot hide later providers | Disable Torrentio, reopen sources and reboot; confirm real Brazuca results |
-| Startup | Try newly found DHT peers in smaller batches and reuse verified torrent metadata | First-frame time on reachable/slow/unavailable swarms |
+| Add-ons | Refresh enable/disable flags; separate providers with LB/RB, fair source allocation, strict H.264/up-to-720p hints and ten-minute failed-source suppression | Disable Torrentio, reopen sources and reboot; confirm real Brazuca results |
+| Startup and buffering | Verified torrent cache up to 64 MiB, pieces up to 16 MiB, larger packet queues, measured buffer percentage and 10-second startup / 15-second recovery targets | First-frame time on reachable/slow/unavailable swarms |
 | Artwork | Smaller TMDB poster requests, RAM/disk cache reuse and less duplicate metadata work | Cold/warm poster and backdrop latency |
 | Profile photo | Preserve avatar textures through playback, retry the active avatar, retain resolved URLs during transient catalog failures | Avatar before/after playback and after account changes |
 | Series | Season selection with LB/RB; explicit backend episode indexes | Correct episodes, specials, back navigation and refresh |
-| Continue Watching | Local progress per account/profile, progress bars, matching episode/position resume, Y on Details to start over | Resume after restart, completion and profile isolation |
+| Continue Watching | Landscape 16:9 cards, remaining-time badge, local progress per account/profile, matching episode/position resume and Y on Details to start over | Resume after restart, completion and profile isolation |
+| Home and player | Shuffled movie carousel, dimmed Home loader, catalog/episode title and actual decoded resolution | Layout, rotation, loading indicator and controller focus |
 | Language | English by default; Portuguese (Brazil) under Settings > Appearance > Language | All visible screens and common errors on console |
 
 Continue Watching is saved on this Xbox; it does not yet synchronize progress
@@ -66,7 +60,8 @@ metadata or change source audio. Portuguese currently uses the ASCII font atlas.
 
 - Select a title with **A**, then open its episodes or sources with **A** again.
 - For a series, use **LB/RB** to change season and **A** to select an episode.
-- In the source list, **A** plays, **X** refreshes and **B** goes back.
+- In the source list, **LB/RB** switches add-on groups, **A** plays,
+  **X** refreshes and **B** goes back.
 - During playback, **A/Start** pauses/resumes, **Left/Right** seeks 10 seconds
   when available, and **B** stops playback.
 - Watch at least 10 seconds with a known duration to create local progress.
@@ -81,7 +76,7 @@ metadata or change source audio. Portuguese currently uses the ASCII font atlas.
 These are open tasks, not completed guarantees. See the
 [staged console checklist](docs/UI85-HARDWARE-ACCEPTANCE.md) for the next test run.
 
-- [ ] Confirm the UI8.5 fixes on physical Xbox hardware: disabled providers,
+- [ ] Confirm the UI8.6 changes on physical Xbox hardware: disabled providers,
   real Brazuca links, profile photos, seasons, resume and language persistence.
 - [ ] Reduce initial loading time and improve diagnostics/recovery for unavailable
   peers, missing metadata, slow sources and interrupted connections. A 720p label
@@ -98,20 +93,21 @@ These are open tasks, not completed guarantees. See the
 
 Native playback targets **H.264/AVC 8-bit SDR up to 720p**, preferably AAC stereo.
 Known higher-resolution, HEVC/x265, 10-bit, AV1, VP9, HDR and DRM sources are hidden;
-unknown formats are checked at playback. Unreachable peers and unsupported
+unknown format hints are hidden. Listed sources are checked again at playback. Unreachable peers and unsupported
 protocols can still cause failure. No native 1080p/4K playback is claimed.
 The app is streaming-only: there is no movie download queue. Existing compatible
 local videos remain readable.
 
 ## Validation and source
 
-Core/navigation/language tests, mocked cloud/authentication tests and controlled
-native torrent tests passed. The VS2010/XDK Release Xbox 360 build passed the
-linked opcode audit: **2,028,288 instruction words, zero forbidden hits**.
-These checks do not establish UI8.5 console performance or provider availability.
+Buffer/core/navigation/language tests, mocked cloud/authentication tests and
+controlled native torrent tests passed, including 8 MiB pieces, partial metadata,
+rejecting peers, corrupted pieces and seeking. The VS2010/XDK Release Xbox 360 build passed the
+linked opcode audit: **2,035,968 instruction words, zero forbidden hits**.
+These checks do not establish UI8.6 console performance or provider availability.
 
-- [Implementation and limits](docs/UI85-IMPLEMENTATION.md)
-- [Build validation and executable SHA-256](docs/UI85-VALIDATION.json)
+- [Implementation and limits](docs/UI86-CHANGES.md)
+- [Build validation and executable SHA-256](docs/UI86-VALIDATION.json)
 - [Physical-console acceptance checklist](docs/UI85-HARDWARE-ACCEPTANCE.md)
 - [Open playback issue #4](https://github.com/heltindev/NuvioXbox360/issues/4)
 - [Roadmap](ROADMAP.md) · [Development/build instructions](docs/DEVELOPMENT.md)

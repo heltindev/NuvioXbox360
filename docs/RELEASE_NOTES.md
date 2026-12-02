@@ -1,3 +1,67 @@
+# NUVIO v1.0.0 - Xbox UI8.6
+
+**Current and latest release.** This standard release replaces the alpha releases
+and contains the UI8.6 playback and interface fixes. Tag: `v1.0.0`.
+The executable's Settings marker remains `Xbox UI8.6 - 02.12.2026`.
+
+## Changes
+
+- Landscape Continue Watching cards with remaining time and saved progress.
+- Independently shuffled featured-movie carousel.
+- Separate add-on source groups with LB/RB, strict H.264/up-to-720p hints,
+  contradictory-format checks and ten-minute suppression of failed sources.
+- Verified torrent cache bounded to 64 MiB, torrent pieces up to 16 MiB,
+  larger compressed packet queues and tuned TCP requests/socket buffers.
+- Startup buffer target of 10 seconds and recovery target of 15 seconds,
+  shortened near the end of a clip and bounded by memory limits.
+- Buffer percentage based on queued playback time; indeterminate loading
+  uses a spinner instead of an invented percentage.
+- Player header with catalog/episode title and actual decoded resolution.
+- Dimmed Home loading overlay with the Nuvio logo and spinner.
+- Retain season selection, avatar/artwork retry, local profile history,
+  English by default and Portuguese (Brazil) in Settings.
+
+## Install or update
+
+Download **NUVIO-v1.0.0-Xbox360.zip**, extract and copy its **Nuvio** folder to
+`Hdd1:\Apps\Nuvio\` or `Usb0:\Apps\Nuvio\`. Open `Nuvio/NUVIO.xex` in
+Aurora or XeXMenu on an RGH/JTAG console. Keep the folder writable so the app
+can create its cache, session, settings, watch history and logs inside it.
+Back up the existing folder and preserve personal runtime files when updating.
+
+## Validation and known limits
+
+Earlier 720p console playback was reported working. This build passed local
+buffer/core/cloud and controlled torrent tests, including 8 MiB pieces, partial
+metadata, rejecting peers, corrupted pieces and seeking. The Xbox XDK Release
+build and opcode audit passed: **2,035,968 instruction words, zero forbidden hits**.
+
+**Physical-console validation of UI8.6 remains pending.** A standard release
+number does not establish smooth playback of every source. Peers can be absent
+or slower than the video bitrate. Strict filtering may hide working links that
+lack format metadata. Native playback targets H.264/AVC 8-bit SDR up to 720p,
+preferably AAC stereo; native 1080p/4K, HEVC, HDR and DRM are unsupported.
+Watch progress is local; no cloud progress sync or movie download queue.
+
+See [changes and remaining work](https://github.com/heltindev/NuvioXbox360/blob/v1.0.0/docs/UI86-CHANGES.md)
+and [validation](https://github.com/heltindev/NuvioXbox360/blob/v1.0.0/docs/UI86-VALIDATION.json).
+
+## Assets
+
+- `NUVIO-v1.0.0-Xbox360.zip`: one executable at `Nuvio/NUVIO.xex`, guides and notices.
+- `NUVIO-v1.0.0-source.zip`: corresponding source, without XDK or personal runtime files.
+- `SHA256SUMS.txt`: executable and ZIP checksums.
+
+XEX SHA-256: `45acea9cb15c02eef503a91d07ac11052747be5680f8ae8ebe9e7f2de3d3c9b1`
+XEX size: 10,760,192 bytes. GPL-containing player source and notices are supplied.
+No personal sessions, provider configuration, logs, caches or proprietary XDK files.
+
+Independent, unofficial project; not affiliated with Microsoft or NuvioMedia.
+
+---
+
+## Historical release notes
+
 # NUVIO v0.1.0-alpha.4 - Xbox UI8.5 experimental pre-release
 
 This release packages the UI8.5 fixes for console testing. Earlier UI8.3 720p

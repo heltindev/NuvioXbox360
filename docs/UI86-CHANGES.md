@@ -1,4 +1,6 @@
-# UI8.6 testing build
+# NUVIO v1.0.0 / UI8.6
+
+Current standard release: v1.0.0. The executable keeps its UI8.6 build marker.
 
 The UI8.5 console log was inspected before these changes. It contains unavailable
 TCP/metadata peers, a rejected torrent with pieces above 4 MiB, repeated slow

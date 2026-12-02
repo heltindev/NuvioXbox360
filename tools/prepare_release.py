@@ -8,7 +8,7 @@ import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = 'v0.1.0-alpha.5'
+VERSION = 'v1.0.0'
 EXCLUDED = {'.git', '.vs', 'bin', 'obj', 'build', 'Debug', 'Release', '__pycache__', 'dist', 'NuvioCache', 'Downloads', 'ffmpeg360-h264-xenon-main', 'NUVIO_PC_CODIGO_FONTE', 'REFERENCIANUVIO'}
 SOURCE_ROOTS = {'VisualStudio2010', 'tools', 'assets', 'docs'}
 SOURCE_FILES = {'.gitignore', 'README.md', 'ROADMAP.md', 'LICENSE', 'NOTICE.md', 'INSTALL-ON-XBOX.txt', 'nuvio.example.cfg'}
