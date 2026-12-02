@@ -35,7 +35,7 @@ Experimental, unofficial native media client for Xbox 360 RGH/JTAG. Published re
 ## Download and install
 
 1. Download the available `NUVIO.xex` from [Releases](https://github.com/heltindev/NuvioXbox360/releases).
-2. For UI8.2 source builds, copy only the generated `default.xex` to a writable folder such as `Hdd1:\Apps\Nuvio\`. Add the parent Apps folder to Aurora > Content > Manage Paths and rescan; choose the Homebrew/Applications filter. Older releases can still be launched manually through XeXMenu.
+2. For UI8.3 and newer source builds, copy only the generated `default.xex` to a writable folder such as `Hdd1:\Apps\Nuvio\`. Add the parent Apps folder to Aurora > Content > Manage Paths and rescan; choose the Homebrew/Applications filter. Older releases can still be launched manually through XeXMenu.
 3. Sign in through the official QR flow and select a profile.
 
 Published release marker: `Xbox UI8.1 - 01.12.2026`. Development marker: `Xbox UI8.2 - 01.12.2026`. Homebrew Title ID: `4E560360` (project-local; Aurora detection still requires verification). Prefer H.264/AVC 8-bit SDR up to 720p with AAC stereo for playback. Use only media and torrents you are authorized to access.
@@ -124,6 +124,6 @@ Local reference materials are organized under `REFERENCIANUVIO/` (not distribute
 
 ## Build
 
-Requires **Visual Studio 2010 and Xbox 360 XDK**. Run `VisualStudio2010/BUILD-RELEASE.cmd`; outputs: `VisualStudio2010/Release/NUVIO.xex` and `VisualStudio2010/Release/default.xex` (identical binaries). See [development](docs/DEVELOPMENT.md).
+Requires **Visual Studio 2010 and Xbox 360 XDK**. Run `VisualStudio2010/BUILD-RELEASE.cmd`; output: `VisualStudio2010/Release/default.xex` (the only deployment executable). See [development](docs/DEVELOPMENT.md).
 
 Independent, unofficial project. Includes GPL components; see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).

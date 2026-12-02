@@ -11,7 +11,7 @@ BUILD THE XEX
 
 1. Open VisualStudio2010\NUVIO.sln in Visual Studio 2010.
 2. Select Release | Xbox 360 and press F7 (Build Solution).
-3. Find VisualStudio2010\bin\Release\NUVIO.xex.
+3. Find VisualStudio2010\Release\default.xex.
    Do not confuse this with the PC .exe or Debug symbols.
    This path comes from the NUVIO.vcxproj OutDir configuration.
    Confirm the local sources include the latest P2P changes before building.
@@ -19,7 +19,7 @@ BUILD THE XEX
 
 TEST IN XENIA CANARY
 
-1. Open NUVIO.xex with Xenia Canary.
+1. Open default.xex with Xenia Canary.
 2. Press A on the only login button: "Sign in with QR code".
 3. If a QR appears, scan it with your phone and approve via the official
    Nuvio device-link page at https://nuvio.tv/link.
@@ -29,9 +29,9 @@ TEST IN XENIA CANARY
 
 TEST ON AN RGH XBOX 360 WITH AURORA
 
-1. Copy VisualStudio2010\bin\Release\NUVIO.xex into a dedicated folder on FAT32 USB.
+1. Copy VisualStudio2010\Release\default.xex into a dedicated folder on FAT32 USB.
 2. Open Aurora > File Manager > USB drive.
-3. Launch NUVIO.xex.
+3. Launch default.xex.
 4. Press A on the QR login button. An internet connection is required.
 5. Select a Nuvio cloud profile after approving the device.
    PIN-protected profiles cannot be unlocked yet.
