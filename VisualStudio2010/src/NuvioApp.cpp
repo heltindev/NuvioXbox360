@@ -4,6 +4,40 @@
 #include <cstring>
 #include <cstdlib>
 
+static int s_language=0;
+int NuvioLanguage(){return s_language;}
+void NuvioSetLanguage(int language){s_language=language==1?1:0;}
+bool NuvioLanguageLoad(const char *path) {
+    s_language=0;FILE *file=std::fopen(path,"rb");if(!file)return false;
+    char line[40];while(std::fgets(line,sizeof(line),file))if(!std::strncmp(line,"language=pt-BR",14))s_language=1;
+    const bool ok=!std::ferror(file);std::fclose(file);return ok;
+}
+bool NuvioLanguageSave(const char *path) {
+    FILE *file=std::fopen(path,"wb");if(!file)return false;
+    bool ok=std::fprintf(file,"language=%s\n",s_language?"pt-BR":"en")>0;
+    if(std::fclose(file))ok=false;return ok;
+}
+struct Translation{const char *english,*portuguese;};
+static const Translation messages[]={
+#include "NuvioTranslations.inc"
+};
+const char *NuvioTranslate(const char *english) {
+    if(!english||!s_language)return english;
+    for(unsigned i=0;i<sizeof(messages)/sizeof(messages[0]);++i)
+        if(!std::strcmp(messages[i].english,english))return messages[i].portuguese;
+    return english;
+}
+std::string NuvioLocalizeMessage(const std::string &message) {
+    for(unsigned i=0;i<sizeof(messages)/sizeof(messages[0]);++i) {
+        const char *keys[]={messages[i].english,messages[i].portuguese};
+        for(int key=0;key<2;++key) {
+            const size_t n=std::strlen(keys[key]);
+            if(message==keys[key]||(message.compare(0,n,keys[key])==0&&message.compare(n,3,"  [")==0))
+                return std::string(s_language?messages[i].portuguese:messages[i].english)+message.substr(n);
+        }
+    }return message;
+}
+
 static NuvioScreen SidebarScreen(int index)
 {
     static const NuvioScreen kScreens[4] = {
@@ -20,7 +54,7 @@ int NuvioSettingsItemCount(int category)
 bool NuvioSettingsItemEnabled(int category,int row)
 {
     // Only implemented settings can be opened. Other entries are displayed dimmed.
-    return (category==0&&(row==0||row==1))||(category==2&&(row==0||row==1));
+    return (category==0&&(row==0||row==1))||(category==1&&row==0)||(category==2&&(row==0||row==1));
 }
 
 static void CopyText(char *target, int length, const char *source)
@@ -176,6 +210,8 @@ void NuvioSelect(NuvioState *state, int catalogIndex)
         } else if(state->settingsCategory==2&&state->selectedRow==1) {
             state->screen=NUVIO_SCREEN_P2P_SETTINGS;
             state->selectedRow=0;
+        } else if(state->settingsCategory==1&&state->selectedRow==0) {
+            state->screen=NUVIO_SCREEN_LANGUAGE;state->selectedRow=NuvioLanguage();
         }
         return;
     }
@@ -221,6 +257,10 @@ void NuvioBack(NuvioState *state)
             state->sidebarItem=3;
             state->sidebarFocused=false;
             break;
+        case NUVIO_SCREEN_LANGUAGE:
+            state->screen=NUVIO_SCREEN_SETTINGS;state->settingsCategory=1;
+            state->settingsCategoriesFocused=false;state->selectedRow=0;
+            state->sidebarFocused=false;break;
         case NUVIO_SCREEN_P2P_SETTINGS:
             state->screen = NUVIO_SCREEN_SETTINGS;
             state->settingsCategory=2;
@@ -281,7 +321,8 @@ const char *NuvioScreenName(NuvioScreen screen)
         case NUVIO_SCREEN_SEARCH_RESULTS: return "Search Results";
         case NUVIO_SCREEN_LIBRARY: return "My Library";
         case NUVIO_SCREEN_SETTINGS: return "Settings";
-        case NUVIO_SCREEN_ACCOUNT: return "Conta";
+        case NUVIO_SCREEN_ACCOUNT: return NuvioTranslate("Account");
+        case NUVIO_SCREEN_LANGUAGE: return NuvioTranslate("App language");
         case NUVIO_SCREEN_P2P_SETTINGS: return "Streaming P2P";
         case NUVIO_SCREEN_DETAILS: return "Details";
         case NUVIO_SCREEN_SOURCES: return "Addon sources";
@@ -558,7 +599,7 @@ const char *NuvioKeyboardActionLabel(const NuvioState *state, int index)
     static const char *labels[8] = { "Shift", "Space", "Delete", "Clear", "https://",
                                      "/manifest.json", "Cancel", "OK" };
     const int id = ActionId(state, index);
-    return id < 0 ? "" : labels[id];
+    return id < 0 ? "" : NuvioTranslate(labels[id]);
 }
 
 char NuvioKeyboardKeyChar(const NuvioState *state, int row, int col)

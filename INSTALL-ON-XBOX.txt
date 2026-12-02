@@ -1,61 +1,37 @@
-KNOWN LIMITATION: initial 720p playback works, but peer metadata failures and buffering still occur.
-Track issue #4; this is an experimental UI8.3 development build, not a stable player.
+NUVIO v0.1.0-alpha.4 / Xbox UI8.5 - EXPERIMENTAL
 
-NUVIO - XBOX 360 RGH/JTAG TEST GUIDE
+1. Extract NUVIO-v0.1.0-alpha.4-Xbox360.zip.
+2. Copy the entire Nuvio folder to Hdd1:\Apps\Nuvio\ or Usb0:\Apps\Nuvio\.
+3. Open Nuvio\NUVIO.xex in Aurora or XeXMenu on an RGH/JTAG Xbox 360.
+4. If Aurora needs default.xex, rename the executable on the Xbox only.
+   Do not keep two executables in the app folder.
+5. Sign in with the official QR flow and choose your cloud profile.
+6. Confirm Xbox UI8.5 - 01.12.2026 in Settings.
 
-STATUS: EXPERIMENTAL. The native XEX compiles with Visual Studio 2010
-and XDK 21256, but actual RGH hardware compatibility is not yet verified.
-Native FFmpeg/XAudio2 playback is integrated (prefer H.264/AVC up to 720p).
+Keep the folder writable. The app creates its cache, settings, local watch
+history, session and error log next to the executable as needed.
+For an update, back up the old folder, replace the executable/documentation,
+and preserve existing session/settings/history/cache files.
+Do not share nuvio_session.dat or private provider configuration.
 
-BUILD THE XEX
+Controls:
+A: title/details/episode/source selection
+LB/RB in episode list: change season
+X in source or episode list: refresh
+A/Start during playback: pause/resume
+Left/Right during playback: seek 10 seconds when available
+B: back/stop playback
+Y on Details: clear saved progress and start over
+Settings > Appearance > Language: English / Portuguese (Brazil)
+Settings > Media > Add-ons: manage user-installed providers
 
-1. Open VisualStudio2010\NUVIO.sln in Visual Studio 2010.
-2. Select Release | Xbox 360 and press F7 (Build Solution).
-3. Find VisualStudio2010\Release\NUVIO.xex.
-   Do not confuse this with the PC .exe or Debug symbols.
-   This path comes from the NUVIO.vcxproj OutDir configuration.
-   Confirm the local sources include the latest P2P changes before building.
-   LNK4099 (missing third-party PDB files) is non-fatal if Build succeeded.
+Target H.264/AVC 8-bit SDR up to 720p, preferably AAC stereo.
+No PC bridge is required for supported native playback.
+No movie download queue or native 1080p/4K playback.
 
-TEST IN XENIA CANARY
-
-1. Open NUVIO.xex with Xenia Canary.
-2. Press A on the only login button: "Sign in with QR code".
-3. If a QR appears, scan it with your phone and approve via the official
-   Nuvio device-link page at https://nuvio.tv/link.
-4. If the screen reports a network or RNG error, do NOT bypass the
-   security check or use your real Nuvio account in that emulator.
-   Some Xenia builds lack secure emulated networking/randomness.
-
-TEST ON AN RGH XBOX 360 WITH AURORA
-
-1. Copy VisualStudio2010\Release\NUVIO.xex into a dedicated folder on FAT32 USB.
-2. Open Aurora > File Manager > USB drive.
-3. Launch NUVIO.xex.
-4. Press A on the QR login button. An internet connection is required.
-5. Select a Nuvio cloud profile after approving the device.
-   PIN-protected profiles cannot be unlocked yet.
-6. Press the Xbox Back button to exit.
-
-No Python process or local PC bridge is required by this native XEX.
-Use a compatible network connection and never enter Nuvio passwords on
-the Xbox. After the first QR approval, the renewable session is saved locally
-as nuvio_session.dat beside the XEX. Keep this folder writable. On the next
-launch the app refreshes the saved login instead of asking for a new QR.
-Settings > You > Account > Sign out clears the saved session and opens a fresh QR. Y in Settings opens Account. Do not share this cache.
-
-Please do not publish this as a completed streaming app. Media playback
-needs provider/hardware validation. Native magnet playback is experimental and requires compatible peers and 720p H.264 sources.
-
-PLAY A SOURCE
-
-A on a title opens details; A again opens episodes/sources. Select a source
-with A. Magnet/infoHash uses the built-in torrent v1 client unless you set
-torrent_server in nuvio.cfg. Choose H.264/AVC up to 720p, preferably AAC stereo.
-Known HEVC/HDR/10-bit and above-720p sources are hidden. UI8.4 supports streaming only; previously saved local files are not deleted.
-The sidebar expands with larger buttons and labels when focused.
-A/Start pauses; Left/Right seeks 10 seconds; B exits the player.
-
-UI8.4: keep nuvio_session.dat beside NUVIO.xex. A saved valid session opens the profile picker without showing QR. B returns to Home, where repeated B presses remain on Home. In source cards, A watches the selected source; X refreshes. No movie downloads. A real Xbox test is required.
-
-If Aurora requires default.xex for automatic discovery, rename the executable on the Xbox only; do not copy both names.
+Earlier 720p console playback was reported working. UI8.5 passed host tests
+and the Xbox build, but its changes still need testing on a real console.
+Some sources can still fail due to unavailable peers, metadata or formats.
+See README.md and docs/UI85-HARDWARE-ACCEPTANCE.md for remaining tasks.
+Corresponding source and SHA-256 checksums are attached to the GitHub release:
+https://github.com/heltindev/NuvioXbox360/releases/tag/v0.1.0-alpha.4

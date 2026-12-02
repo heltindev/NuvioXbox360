@@ -21,7 +21,7 @@
 #define STBI_NO_STDIO
 #define STBI_NO_HDR
 #define STBI_NO_LINEAR
-#define STBI_MAX_DIMENSIONS 2048
+#define STBI_MAX_DIMENSIONS 4096
 #include "stb_image.h"
 
 #include "qrcodegen.h"
@@ -70,7 +70,7 @@ struct CatalogCacheEntry {
 struct ImageCacheEntry {std::string key,data;unsigned long stamp;};
 static std::vector<CatalogCacheEntry> s_catalogCache;
 static std::vector<ImageCacheEntry> s_imageCache;
-static void ClearCatalogCache() {s_catalogCache.clear();s_imageCache.clear();}
+static void ClearCatalogCache() {s_catalogCache.clear();}
 struct CloudAddon {
     std::string base, name;
     bool enabled;
@@ -85,12 +85,16 @@ static bool s_addonsLoaded = false, s_addonsComplete = false;
 static std::string s_owner;
 static std::string s_avatarUrls[7];
 static bool HttpJson(const std::string &url, picojson::value &v);
+static bool PullAddons();
 static std::string Encode(const std::string &s);
 static std::string Canonical(const std::string &input);
 static std::string AddonUrl(const std::string &base, const std::string &path);
 static void LoadManifest(CloudAddon &a);
+static void ResetHistory();
 static void ClearProfileData() {
+    ResetHistory();
     ClearCatalogCache();
+    s_imageCache.clear();
     s_sources.clear();
     s_art.clear(); s_addons.clear(); s_owner.clear();
     s_profile = s_addonProfile = 0;
@@ -101,6 +105,7 @@ static void ClearProfileData() {
     }
 }
 static Art *Artwork(const std::string &id);
+static void ResetHistory();
 static std::string Image(const std::string &url, int width, int height, bool roundAvatar);
 
 static void Error(const std::string& reason) {
@@ -245,7 +250,7 @@ static void ClearSession() {
 }
 
 static bool SaveSession() {
-#ifdef NUVIO_BACKEND_TEST
+#if defined(NUVIO_BACKEND_TEST) && !defined(NUVIO_TEST_SESSION_PERSIST)
     return !s_refresh.empty(); // never write mock tokens to disk
 #endif
     if (s_refresh.empty()) return false;
@@ -444,7 +449,6 @@ static std::string Profiles() {
     if (!Api("POST", "/rest/v1/rpc/sync_pull_profiles", s_access, "{}", data) ||
         !data.is<picojson::array>()) return "";
     std::string out;
-    for (int i = 0; i < 7; ++i) s_avatarUrls[i].clear();
     const picojson::array &rows = data.get<picojson::array>();
     picojson::value catalog;
     const bool gotAvatarCatalog = Api("POST", "/rest/v1/rpc/get_avatar_catalog", s_access, "{}", catalog)
@@ -475,7 +479,7 @@ static std::string Profiles() {
                 }
             }
         }
-        s_avatarUrls[id] = avatarUrl;
+        if(!avatarUrl.empty()||avatarId.empty()||gotAvatarCatalog)s_avatarUrls[id] = avatarUrl;
         s_primaryAddons[id] = id != 1 && Field(p, "uses_primary_addons").is<bool>() &&
             Field(p, "uses_primary_addons").get<bool>();
         int color = (id - 1) % 6;
@@ -570,26 +574,135 @@ static std::string LibraryCatalog() {
     return out;
 }
 
-struct VideoEntry { std::string id, name; };
+// Bounded local watch history. Never persist a source URL, headers or add-on keys.
+struct WatchEntry {Art art;std::string video;double position,duration;int season;};
+static std::vector<WatchEntry> s_history;
+static std::string s_historyScope;
+static WatchEntry s_watching;
+static bool s_watchingActive=false;
+static void ResetHistory(){s_history.clear();s_historyScope.clear();s_watchingActive=false;}
+static std::string HistoryPath() {
+    unsigned long hash=2166136261UL;
+    for(size_t i=0;i<s_historyScope.size();++i)hash=(hash^(unsigned char)s_historyScope[i])*16777619UL;
+    char path[90];
+#ifdef NUVIO_BACKEND_TEST
+    std::sprintf(path,"obj\\CloudTests\\nuvio_watch_%08lx.dat",hash);
+#else
+    std::sprintf(path,"game:\\nuvio_watch_%08lx.dat",hash);
+#endif
+    return path;
+}
+static bool WatchIncomplete(const WatchEntry &entry){return entry.position>=10&&entry.duration>0&&entry.position<entry.duration*0.95;}
+static void LoadHistory() {
+    if(s_profile<1||s_owner.empty())return;
+    char number[16];std::sprintf(number,"/%d",s_profile);
+    const std::string scope=s_owner+number;
+    if(scope==s_historyScope)return;
+    ResetHistory();s_historyScope=scope;
+    FILE *file=std::fopen(HistoryPath().c_str(),"rb");if(!file)return;
+    std::string raw;char block[4096];size_t got;
+    while((got=std::fread(block,1,sizeof(block),file))>0&&raw.size()<128*1024)raw.append(block,got);
+    const bool valid=!std::ferror(file)&&std::feof(file)&&raw.size()<=128*1024;std::fclose(file);
+    picojson::value root;
+    if(!valid||!Parse(raw,root)||AsString(Field(root,"scope"))!=scope||!Field(root,"items").is<picojson::array>())return;
+    const picojson::array &items=Field(root,"items").get<picojson::array>();
+    for(size_t i=0;i<items.size()&&s_history.size()<20;++i) {
+        const picojson::value &v=items[i];WatchEntry entry;
+        entry.art.id=AsString(Field(v,"id"));entry.art.kind=AsString(Field(v,"kind"));entry.art.title=AsString(Field(v,"title"));
+        entry.art.poster=AsString(Field(v,"poster"));entry.art.background=AsString(Field(v,"background"));entry.art.base=kDefaultCatalog;
+        entry.video=AsString(Field(v,"video"));entry.season=AsInt(Field(v,"season"),-1);
+        entry.position=Field(v,"position").is<double>()?Field(v,"position").get<double>():0;
+        entry.duration=Field(v,"duration").is<double>()?Field(v,"duration").get<double>():0;
+        if(entry.art.id.empty()||entry.art.id.size()>=128||entry.art.title.empty()||
+           entry.art.id.find_first_of("\t\r\n")!=std::string::npos||
+           (entry.art.kind!="movie"&&entry.art.kind!="series")||!WatchIncomplete(entry))continue;
+        s_history.push_back(entry);
+    }
+}
+static bool SaveHistory() {
+    if(s_historyScope.empty())return false;
+    picojson::array items;
+    for(size_t i=0;i<s_history.size()&&i<20;++i) {
+        const WatchEntry &e=s_history[i];picojson::object v;
+        v["id"]=picojson::value(e.art.id);v["kind"]=picojson::value(e.art.kind);v["title"]=picojson::value(e.art.title);
+        // Only public artwork is allowed; account/private images remain in RAM.
+        const std::string prefix="https://image.tmdb.org/t/p/";
+        v["poster"]=picojson::value(e.art.poster.find(prefix)==0&&e.art.poster.find('?')==std::string::npos?e.art.poster:std::string());
+        v["background"]=picojson::value(e.art.background.find(prefix)==0&&e.art.background.find('?')==std::string::npos?e.art.background:std::string());
+        v["video"]=picojson::value(e.video);v["season"]=picojson::value((double)e.season);
+        v["position"]=picojson::value(e.position);v["duration"]=picojson::value(e.duration);items.push_back(picojson::value(v));
+    }
+    picojson::object root;root["scope"]=picojson::value(s_historyScope);root["items"]=picojson::value(items);
+    const std::string body=picojson::value(root).serialize(),path=HistoryPath(),temp=path+".tmp";
+    FILE *file=std::fopen(temp.c_str(),"wb");if(!file){Error("Could not save watch progress. Check free space and folder permissions.");return false;}
+    bool ok=std::fwrite(body.data(),1,body.size(),file)==body.size();if(std::fclose(file))ok=false;
+    if(ok)ok=MoveFileExA(temp.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING)!=0;
+    if(!ok){std::remove(temp.c_str());Error("Could not save watch progress. Check free space and folder permissions.");}
+    return ok;
+}
+static WatchEntry *FindHistory(const std::string &id) {
+    for(size_t i=0;i<s_history.size();++i)if(s_history[i].art.id==id)return &s_history[i];return NULL;
+}
+static std::string WithContinueWatching(const std::string &catalog) {
+    LoadHistory();if(s_history.empty())return catalog;
+    std::string rail="#catalog\n#row\tContinue Watching\n";
+    for(size_t i=0;i<s_history.size()&&i<20;++i) {
+        const WatchEntry &entry=s_history[i];
+        rail+=entry.art.id+"\t"+entry.art.kind+"\t0\t"+SafeText(entry.art.title,71)+"\n";
+        if(!Artwork(entry.art.id))s_art.push_back(entry.art);
+    }
+    const size_t at=catalog.find('\n');return rail+(at==std::string::npos?std::string():catalog.substr(at+1));
+}
+
+struct VideoEntry { std::string id, name; int season,episode; };
 static std::vector<VideoEntry> s_videos;
-static std::string Videos(const std::string &id) {
+static bool VideoLess(const VideoEntry &a,const VideoEntry &b) {
+    return a.season!=b.season?a.season<b.season:a.episode<b.episode;
+}
+static std::string Videos(const std::string &id,int season=-1,bool force=false) {
     Art *item = Artwork(id);
     s_videos.clear();
     if (!item) return "";
     if (item->kind == "movie") return "#movie\n";
-    picojson::value reply;
-    if (!HttpJson(AddonUrl(item->base, "/meta/" + item->kind + "/" + Encode(id) + ".json"), reply)) return "";
+    picojson::value reply=item->metadata;
+    if(force||!reply.is<picojson::object>()) {
+        if (!HttpJson(AddonUrl(item->base, "/meta/" + item->kind + "/" + Encode(id) + ".json"), reply)) return "";
+        item->metadata=reply;
+    }
     const picojson::value &values = Field(Field(reply, "meta"), "videos");
     if (!values.is<picojson::array>()) return "#episodes\n";
     const picojson::array &a = values.get<picojson::array>();
     std::string out = "#episodes\n";
-    for (size_t i = 0; i < a.size() && s_videos.size() < 240; ++i) {
+    for (size_t i = 0; i < a.size() && s_videos.size() < 10000; ++i) {
         VideoEntry v;
         v.id = AsString(Field(a[i], "id"));
         if (v.id.empty()) continue;
-        char label[40]; std::sprintf(label, "S%02d E%02d - ", AsInt(Field(a[i],"season"),0), AsInt(Field(a[i],"episode"),0));
-        v.name = std::string(label) + AsString(Field(a[i], "title"));
-        out += SafeText(v.name, 100) + "\n"; s_videos.push_back(v);
+        v.season=AsInt(Field(a[i],"season"),-1);v.episode=AsInt(Field(a[i],"episode"),-1);
+        const size_t last=v.id.find_last_of(':'),prev=last==std::string::npos?last:v.id.find_last_of(':',last-1);
+        if(prev!=std::string::npos&&last!=std::string::npos) {
+            if(v.season<0)v.season=std::atoi(v.id.c_str()+prev+1);
+            if(v.episode<0)v.episode=std::atoi(v.id.c_str()+last+1);
+        }
+        if(v.season<0)v.season=1;
+        if(v.episode<0)v.episode=(int)i+1;
+        char label[40]; std::sprintf(label, "S%02d E%02d - ",v.season,v.episode);
+        std::string title=AsString(Field(a[i], "title"));if(title.empty())title=AsString(Field(a[i],"name"));
+        v.name = std::string(label) + title;
+        s_videos.push_back(v);
+    }
+    std::stable_sort(s_videos.begin(),s_videos.end(),VideoLess);
+    if(s_videos.empty())return out;
+    bool found=false;for(size_t i=0;i<s_videos.size();++i)if(s_videos[i].season==season)found=true;
+    if(!found){season=s_videos[0].season;for(size_t i=0;i<s_videos.size();++i)if(s_videos[i].season>0){season=s_videos[i].season;break;}}
+    char header[60];std::sprintf(header,"#season\t%d\n",season);out+=header;
+    const WatchEntry *resume=FindHistory(id);
+    int previous=-1,shown=0;
+    for(size_t i=0;i<s_videos.size();++i) {
+        if(s_videos[i].season!=previous){previous=s_videos[i].season;std::sprintf(header,"#seasonoption\t%d\n",previous);out+=header;}
+        if(s_videos[i].season==season&&shown++<240){
+            if(resume&&resume->video==s_videos[i].id){std::sprintf(header,"#resume\t%d\n",(int)i);out+=header;}
+            std::sprintf(header,"%d\t",(int)i);out+=header+SafeText(s_videos[i].name,100)+"\n";
+        }
     }
     return out;
 }
@@ -721,6 +834,10 @@ static std::string SourceLanguageCountry(const picojson::value &stream) {
 
 static std::string Sources(const std::string &id, int episode) {
     s_sources.clear();
+    s_error.clear();
+    // Refresh before discovery. A cloud disable must never keep stale providers alive.
+    // On sync failure, fail closed rather than querying the old enabled list.
+    if(!PullAddons())return "";
     Art *item = Artwork(id);
     if (!item || !EnsureAuth()) return "";
     const std::string video = item->kind == "movie" ? id :
@@ -728,8 +845,10 @@ static std::string Sources(const std::string &id, int episode) {
     if (video.empty()) { Error("Choose an episode first."); return ""; }
     std::string out = "#sources\n";
     int count = 0, failed = 0, queried = 0;
+    std::vector<std::vector<picojson::value> > candidates;
+    std::vector<std::vector<std::string> > labels;
     // No built-in stream providers: only enabled addons installed for this profile.
-    for (size_t i = 0; i < s_addons.size() && count < 64; ++i) {
+    for (size_t i = 0; i < s_addons.size() && i < 64; ++i) {
         CloudAddon &a = s_addons[i];
         if (!a.enabled) continue;
         LoadManifest(a);
@@ -744,7 +863,10 @@ static std::string Sources(const std::string &id, int episode) {
         const picojson::value &values = Field(reply, "streams");
         if (!values.is<picojson::array>()) { ++failed; continue; }
         const picojson::array &streams = values.get<picojson::array>();
-        for (size_t j = 0; j < streams.size() && count < 64; ++j) {
+        candidates.push_back(std::vector<picojson::value>());
+        labels.push_back(std::vector<std::string>());
+        int hidden=0;
+        for (size_t j = 0; j < streams.size() && candidates.back().size() < 64; ++j) {
             const picojson::value &stream = streams[j];
             std::string label = AsString(Field(stream, "name"));
             if (label.empty()) label = a.name.empty() ? AsString(Field(a.manifest,"name")) : a.name;
@@ -764,15 +886,28 @@ static std::string Sources(const std::string &id, int episode) {
             const picojson::value &depth=Field(StreamParsed(stream),"bit_depth");
             const std::string depthText=StreamText(depth);
             if(tier==TIER_HIDDEN||(depth.is<double>()&&depth.get<double>()>8)||
-               depthText=="10"||depthText=="12"||depthText=="16")continue;
+               depthText=="10"||depthText=="12"||depthText=="16"){++hidden;continue;}
             const StreamCompat compat=StreamSupportHint(stream);
-            if(compat.support==STREAM_UNSUPPORTED)continue;
-            out += "[" + SourceLanguageCountry(stream) + "] " +
-                SafeText(label, 48) + " | " + SafeText(desc, 70) +
-                (torrent ? " [Torrent]" : " [Video]") + "\n";
-            ++count;
-            s_sources.push_back(stream);
+            if(compat.support==STREAM_UNSUPPORTED){++hidden;continue;}
+            const std::string provider=a.name.empty()?AsString(Field(a.manifest,"name")):a.name;
+            labels.back().push_back("[" + SourceLanguageCountry(stream) + "] " +
+                SafeText(provider, 24) + " / " + SafeText(label, 24) + " | " + SafeText(desc, 70) +
+                (torrent ? " [Torrent]" : " [Video]") + "\n");
+            candidates.back().push_back(stream);
         }
+        // Log counts only; provider URLs can contain private configuration.
+        NUVIO_LOG("Stream addon #%d: returned=%d compatible=%d filtered=%d",(int)i+1,
+            (int)streams.size(),(int)candidates.back().size(),hidden);
+    }
+    // Round robin prevents one large provider from hiding all later add-ons.
+    for(size_t row=0;row<64&&count<64;++row) {
+        bool added=false;
+        for(size_t provider=0;provider<candidates.size()&&count<64;++provider) {
+            if(row>=candidates[provider].size())continue;
+            out+=labels[provider][row];s_sources.push_back(candidates[provider][row]);
+            ++count;added=true;
+        }
+        if(!added)break;
     }
     if(!queried){Error("No enabled streaming addon. Install one in Settings > Add-ons.");return out;}
     if (!count && failed && failed == queried) { Error("Stream addons unavailable. Retry with X."); return ""; }
@@ -906,6 +1041,7 @@ static bool SelectProfile(int id) {
         Error("Select an unlocked Nuvio cloud profile first."); return false;
     }
     s_profile = id;
+    ResetHistory();
     s_addonProfile = s_primaryAddons[id] ? 1 : id;
     s_addonsLoaded = s_addonsComplete = false;
     s_addons.clear(); s_art.clear();
@@ -943,7 +1079,7 @@ static bool PullAddons() {
     for(size_t i=0;!changed&&i<loaded.size();++i)
         changed=loaded[i].base!=s_addons[i].base||loaded[i].enabled!=s_addons[i].enabled;
     s_addons.swap(loaded);
-    if(changed)ClearCatalogCache();
+    if(changed){ClearCatalogCache();s_sources.clear();}
     s_addonsLoaded = true;
     s_addonsComplete = a.size() <= 64;
     return true;
@@ -963,7 +1099,7 @@ static std::string Addons() {
     std::string out = "#cloud\n"; // valid empty remote lists must clear old rows
     for (size_t i = 0; i < s_addons.size() && i < 64; ++i) {
         CloudAddon &a = s_addons[i];
-        LoadManifest(a);
+        if(a.enabled)LoadManifest(a);
         std::string name = a.name.empty() ? AsString(Field(a.manifest, "name")) : a.name;
         if (name.empty()) name = "Addon " + AsString(picojson::value((double)i + 1));
         std::string desc = s_profile != s_addonProfile ? "Inherited from primary profile" :
@@ -996,6 +1132,7 @@ static bool PushAddons(const std::vector<CloudAddon> &next) {
         picojson::value(args).serialize(), reply)) return false;
     s_addons = next;
     ClearCatalogCache();
+    s_sources.clear();
     return true;
 }
 
@@ -1012,7 +1149,7 @@ static std::string ChangeAddon(const std::string &operation, int id, const std::
         for (size_t i = 0; i < next.size(); ++i)
             if (Canonical(next[i].base) == base) { Error("Addon already installed."); return ""; }
         CloudAddon a; a.base = base; a.enabled = true;
-        LoadManifest(a);
+        if(a.enabled)LoadManifest(a);
         if (!a.manifest.is<picojson::object>()) { Error("Could not load addon manifest."); return ""; }
         next.push_back(a);
     } else {
@@ -1070,7 +1207,7 @@ static std::string Catalog(int page, const std::string &query,bool force=false) 
         const CatalogCacheEntry &cached=s_catalogCache[i];
         if(!force&&cached.profile==s_profile&&cached.page==page&&cached.query==query&&
             (unsigned long)(now-cached.stamp)<1800000) {
-            s_art=cached.art;s_error.clear();return cached.body;
+            s_art=cached.art;s_error.clear();return !search&&page==0?WithContinueWatching(cached.body):cached.body;
         }
     }
     // The default catalog is a local fallback, never silently pushed to the account.
@@ -1160,10 +1297,12 @@ static std::string Catalog(int page, const std::string &query,bool force=false) 
         for(size_t i=0;i<s_catalogCache.size();++i) {
             const CatalogCacheEntry &cached=s_catalogCache[i];
             if(cached.profile==s_profile&&cached.page==page&&cached.query==query) {
-                s_art=cached.art;s_error.clear();return cached.body;
+                s_art=cached.art;s_error.clear();return !search&&page==0?WithContinueWatching(cached.body):cached.body;
             }
         }
-        Error("Addon catalogs unavailable. Press X to retry."); return "";
+        Error("Addon catalogs unavailable. Press X to retry.");
+        LoadHistory();if(!search&&page==0&&!s_history.empty()){s_art.clear();return WithContinueWatching("#catalog\n");}
+        return "";
     }
     s_art.swap(art);
     CatalogCacheEntry cached;cached.profile=s_profile;cached.page=page;
@@ -1174,7 +1313,7 @@ static std::string Catalog(int page, const std::string &query,bool force=false) 
         }
     if(s_catalogCache.size()>=6)s_catalogCache.erase(s_catalogCache.begin());
     s_catalogCache.push_back(cached);
-    return out;
+    return !search&&page==0?WithContinueWatching(out):out;
 }
 
 static Art *Artwork(const std::string &id) {
@@ -1197,16 +1336,17 @@ static std::string Image(const std::string &url, int width, int height, bool rou
     if (url.find("https://image.tmdb.org/t/p/")==0) {
         const size_t begin=std::string("https://image.tmdb.org/t/p/").size(), slash=url.find('/',begin);
         if (slash!=std::string::npos)
-            resized=url.substr(0,begin)+(width>800?"w780":width>185?"w342":"w185")+url.substr(slash);
+            resized=url.substr(0,begin)+(width>800?"w780":width>200?"w342":"w185")+url.substr(slash);
     }
     Http::Response result;
     bool fromDisk=PublicCacheRead(resized,true,result.body);
     if(fromDisk)result.status=200;
     else result=Http::Get(resized,"User-Agent: NUVIO\r\n",4500);
-    if (result.status != 200 || result.body.empty() || result.body.size() > 1500000) return "";
+    const size_t maxEncoded=roundAvatar?3000000:1500000;
+    if (result.status != 200 || result.body.empty() || result.body.size() > maxEncoded) return "";
     int iw = 0, ih = 0, channels = 0;
     if (!stbi_info_from_memory((const stbi_uc*)result.body.data(),(int)result.body.size(),&iw,&ih,&channels) ||
-        iw<=0 || ih<=0 || iw>2048 || ih>2048 || iw>2000000/ih) return "";
+        iw<=0 || ih<=0 || iw>4096 || ih>4096 || iw>(roundAvatar?8000000:2000000)/ih) return "";
     unsigned char *rgba = stbi_load_from_memory((const stbi_uc*)result.body.data(),
                        (int)result.body.size(), &iw, &ih, &channels, 4);
     if (!rgba || iw <= 0 || ih <= 0 || iw > 4096 || ih > 4096) { stbi_image_free(rgba); return ""; }
@@ -1261,6 +1401,8 @@ static std::string Image(const std::string &url, int width, int height, bool rou
 static std::string Preview(const std::string &id, bool bitmap) {
     Art *a = Artwork(id);
     if (!a) return "";
+    // Catalog backdrops need no second metadata request.
+    if(bitmap&&!a->background.empty())return Image(a->background,960,540,false);
     // Keep metadata for one focused title, rather than every visited series.
     if(!a->metadata.is<picojson::object>())
         for(size_t i=0;i<s_art.size();++i)if(&s_art[i]!=a)s_art[i].metadata=picojson::value();
@@ -1295,6 +1437,36 @@ static std::string Preview(const std::string &id, bool bitmap) {
 }
 
 } // namespace
+
+double NuvioNativeBeginWatching(const char *id,int episode) {
+    s_watchingActive=false;LoadHistory();const Art *art=Artwork(id?id:"");
+    if(!art||s_historyScope.empty())return 0;
+    s_watching.art=*art;s_watching.art.metadata=picojson::value();
+    s_watching.video.clear();s_watching.season=-1;s_watching.position=s_watching.duration=0;
+    if(art->kind=="series") {
+        if(episode<0||episode>=(int)s_videos.size())return 0;
+        s_watching.video=s_videos[episode].id;s_watching.season=s_videos[episode].season;
+    }
+    s_watchingActive=true;
+    const WatchEntry *saved=FindHistory(art->id);
+    return saved&&saved->video==s_watching.video?saved->position:0;
+}
+bool NuvioNativeSaveProgress(double seconds,double duration) {
+    if(!s_watchingActive||!(seconds>=10)||!(duration>0)||seconds>duration+10)return true;
+    s_watching.position=seconds;s_watching.duration=duration;
+    for(size_t i=0;i<s_history.size();++i)if(s_history[i].art.id==s_watching.art.id){s_history.erase(s_history.begin()+i);break;}
+    if(WatchIncomplete(s_watching))s_history.insert(s_history.begin(),s_watching);
+    if(s_history.size()>20)s_history.resize(20);
+    return SaveHistory();
+}
+double NuvioNativeResumePosition(const char *id){const WatchEntry *saved=FindHistory(id?id:"");return saved?saved->position:0;}
+int NuvioNativeResumeSeason(const char *id){const WatchEntry *saved=FindHistory(id?id:"");return saved?saved->season:-1;}
+int NuvioNativeResumePercent(const char *id){const WatchEntry *saved=FindHistory(id?id:"");return saved&&saved->duration>0?(int)(100*saved->position/saved->duration):0;}
+bool NuvioNativeRemoveProgress(const char *id) {
+    for(size_t i=0;i<s_history.size();++i)if(s_history[i].art.id==(id?id:"")){
+        s_history.erase(s_history.begin()+i);return SaveHistory();
+    }return true;
+}
 
 bool NuvioNativePlaybackSource(int index,NuvioPlaybackSource *source) {
     if(!source || index<0 || index>=(int)s_sources.size())return false;
@@ -1535,7 +1707,11 @@ bool NuvioNativeGet(const char *path, int maxBody, NuvioHttpData *out) {
     }
     else if (p == "/addons") body = Addons();
     else if (p == "/library/catalog.tsv") body = LibraryCatalog();
-    else if (p.find("/videos?id=") == 0) body = Videos(Decode(p.substr(11)));
+    else if (p.find("/videos?id=") == 0) {
+        const size_t at=p.find("&season=");
+        body=Videos(Decode(p.substr(11,at==std::string::npos?std::string::npos:at-11)),
+            at==std::string::npos?-1:std::atoi(p.c_str()+at+8),p.find("&refresh=1")!=std::string::npos);
+    }
     else if (p.find("/sources?id=") == 0) {
         const size_t at = p.find("&episode=");
         body = Sources(Decode(p.substr(12, at == std::string::npos ? std::string::npos : at - 12)),

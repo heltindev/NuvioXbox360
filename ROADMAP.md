@@ -1,5 +1,19 @@
 # Roadmap
 
+## Current development snapshot - UI8.5
+
+The local implementation now includes refreshed enabled-provider flags, fair
+source aggregation, smaller poster requests, persistent avatar textures, season
+selection, local Continue Watching and an English/Portuguese UI setting.
+See [implementation](docs/UI85-IMPLEMENTATION.md) and
+[pending console acceptance](docs/UI85-HARDWARE-ACCEPTANCE.md).
+
+UI8.4 superseded the download prototype below with streaming-only playback up to
+720p; no download queue is active. Public TMDB artwork and anonymous official
+catalog rails have a bounded disk cache. Full account-scoped persistent catalog
+cache and hardware validation remain pending. Earlier planning sections below
+are retained for context; these current policies take precedence.
+
 ## P0 — Preserve the working 720p playback baseline
 
 - [x] Initial physical-console 720p playback reported by maintainer (December 1, 2026).

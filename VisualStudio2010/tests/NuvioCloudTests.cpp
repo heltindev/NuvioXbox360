@@ -23,7 +23,7 @@ Http::Response Http::Request(const char *, const std::string &url,
         std::fprintf(stderr, "Unexpected endpoint; expected %s\n", e.endpoint.c_str());
         assert(false);
     }
-    assert(url.find("https://images.test/")==0||headers.find("Accept: application/json") != std::string::npos);
+    assert(url.find("https://images.test/")==0||url.find("https://image.tmdb.org/")==0||headers.find("Accept: application/json") != std::string::npos);
     // Credentials must never be forwarded to third-party addon hosts.
     if (url.find("https://api.nuvio.tv") != 0) {
         assert(headers.find("Authorization") == std::string::npos);
@@ -50,6 +50,7 @@ static void SignedIn() {
     Reply("get_sync_owner",200,"\"00000000-0000-0000-0000-000000000001\"");
 }
 int main() {
+    _set_error_mode(_OUT_TO_STDERR);_set_abort_behavior(0,_WRITE_ABORT_MSG|_CALL_REPORTFAULT);
     std::FILE *existingConfig=std::fopen("nuvio.cfg","rb");
     if(existingConfig){std::fclose(existingConfig);std::fputs("Run isolated cloud tests without a local nuvio.cfg in VisualStudio2010. Existing configuration was preserved.\n",stderr);return 1;}
 
@@ -93,6 +94,12 @@ int main() {
     s_imageCache[0].stamp-=1800001;
     Reply("https://images.test/cache.pgm",200,"P5\n1 1\n255\n\037");
     assert(Image("https://images.test/cache.pgm",32,32,false)!=cachedImage);
+    Reply("https://image.tmdb.org/t/p/w185/test.pgm",200,"P5\n1 1\n255\n\177");
+    assert(Image("https://image.tmdb.org/t/p/w500/test.pgm",192,288,false).size()==8+192*288*4);
+    const std::string wideAvatar="P5\n2560 1\n255\n"+std::string(2560,'x');
+    Reply("https://images.test/wide-avatar.pgm",200,wideAvatar.c_str());
+    assert(Image("https://images.test/wide-avatar.pgm",128,128,true).size()==8+128*128*4);
+    Rows();
     Reply("/stream/movie/tmdb%3A42.json?config=a%2Fb",200,
         "{\"streams\":[{\"name\":\"Provider\",\"title\":\"720p\",\"url\":\"https://video.test/private-key.mp4\"},{\"name\":\"Hidden1080\",\"title\":\"1080p H264\",\"infoHash\":\"0123456789012345678901234567890123456789\"},{\"name\":\"Hidden4K\",\"title\":\"4K AVC\",\"url\":\"https://video.test/4k.mp4\"},{\"name\":\"HiddenHEVC\",\"title\":\"720p x265\",\"url\":\"https://video.test/hevc.mp4\"}]}");
     const std::string sources=Sources("tmdb:42",-1);
@@ -217,7 +224,7 @@ int main() {
     assert(ChangeAddon("toggle",1,"").empty() && s_addons[0].enabled);
     Rows(); Reply("sync_push_addons",200,"{}");
     assert(ChangeAddon("toggle",1,"")=="OK\n" && !s_addons[0].enabled);
-    assert(s_catalogCache.empty()&&s_imageCache.empty());
+    assert(s_catalogCache.empty()&&!s_imageCache.empty()); // public/RAM art survives add-on changes
     picojson::value payload;
     assert(Parse(lastPayload,payload));
     const picojson::array &pushed=Field(payload,"p_addons").get<picojson::array>();
@@ -239,6 +246,7 @@ int main() {
     Reply("/catalog/movie/trending.json",200,"{\"metas\":[]}");
     assert(Catalog(0,"")=="#catalog\n");
     Art localTest;localTest.id="tt00";localTest.kind="movie";s_art.push_back(localTest);
+    Reply("/rest/v1/addons?",200,"[]");
     assert(Sources("tt00",-1).find("#sources")==0||s_sources.empty());
     assert(s_sources.empty());
     // Library uses its original addon and IDs, with a valid empty response.
@@ -263,6 +271,61 @@ int main() {
     delete[] result.bytes;
     assert(s_addons.empty());
     assert(pending.empty());
+    // Transient avatar-catalog failures preserve a previously resolved profile photo.
+    s_avatarUrls[1]="https://images.test/previous-avatar.jpg";
+    Reply("sync_pull_profiles",200,"[{\"profile_index\":1,\"name\":\"Owner\",\"avatar_id\":\"avatar-one\"},{\"profile_index\":2,\"name\":\"Child\",\"uses_primary_addons\":true}]");
+    Reply("get_avatar_catalog",503,"{}");Reply("sync_pull_profile_locks",200,"[]");
+    assert(!Profiles().empty()&&s_avatarUrls[1]=="https://images.test/previous-avatar.jpg");
+
+    // Discovery must refresh cloud flags and fairly retain a later provider.
+    CloudAddon firstProvider;firstProvider.base="https://first.test";firstProvider.name="Torrentio";firstProvider.enabled=true;Parse(manifest,firstProvider.manifest);
+    CloudAddon secondProvider=firstProvider;secondProvider.base="https://second.test";secondProvider.name="Brazuca";
+    s_addons.clear();s_addons.push_back(firstProvider);s_addons.push_back(secondProvider);
+    Art video;video.id="tt-fair";video.kind="movie";video.title="Fixture";video.base=kDefaultCatalog;s_art.push_back(video);
+    const char *twoProviders="[{\"url\":\"https://first.test\",\"name\":\"Torrentio\",\"enabled\":true},{\"url\":\"https://second.test\",\"name\":\"Brazuca\",\"enabled\":true}]";
+    picojson::array manyStreams;
+    for(int i=0;i<70;++i){picojson::object st;st["name"]=picojson::value("720p first");st["url"]=picojson::value("https://video.test/first.mp4");manyStreams.push_back(picojson::value(st));}
+    picojson::object manyReply;manyReply["streams"]=picojson::value(manyStreams);
+    Reply("/rest/v1/addons?",200,twoProviders);
+    Reply("first.test/stream/",200,picojson::value(manyReply).serialize().c_str());
+    Reply("second.test/stream/",200,"{\"streams\":[{\"name\":\"720p second\",\"url\":\"https://video.test/second.mp4\"}]}");
+    std::string fair=Sources("tt-fair",-1);
+    assert(s_sources.size()==64&&fair.find("Brazuca")!=std::string::npos);
+    assert(AsString(Field(s_sources[1],"url"))=="https://video.test/second.mp4");
+    Reply("/rest/v1/addons?",200,"[{\"url\":\"https://first.test\",\"enabled\":false},{\"url\":\"https://second.test\",\"name\":\"Brazuca\",\"enabled\":true}]");
+    Reply("second.test/stream/",200,"{\"streams\":[{\"name\":\"720p second\",\"url\":\"https://video.test/second.mp4\"}]}");
+    assert(Sources("tt-fair",-1).find("Torrentio")==std::string::npos&&s_sources.size()==1);
+    Reply("/rest/v1/addons?",503,"{}");
+    assert(Sources("tt-fair",-1).empty()&&s_sources.empty());
+
+    // Seasons beyond the original 240-episode total keep stable backend indexes.
+    Art series;series.id="tt-series";series.kind="series";series.title="Long series";series.base=kDefaultCatalog;
+    picojson::array episodes;
+    for(int i=0;i<360;++i){picojson::object ep;char id[50];std::sprintf(id,"tt-series:%d:%d",i/120+1,i%120+1);
+        ep["id"]=picojson::value(id);ep["season"]=picojson::value((double)(i/120+1));ep["episode"]=picojson::value((double)(i%120+1));episodes.push_back(picojson::value(ep));}
+    picojson::object meta,metaRoot;meta["videos"]=picojson::value(episodes);metaRoot["meta"]=picojson::value(meta);series.metadata=picojson::value(metaRoot);
+    s_art.push_back(series);
+    const std::string season3=Videos("tt-series",3);
+    assert(s_videos.size()==360&&season3.find("#season\t3\n")!=std::string::npos);
+    assert(season3.find("240\tS03 E01")!=std::string::npos&&season3.find("359\tS03 E120")!=std::string::npos);
+    assert(season3.find("#seasonoption\t1\n")!=std::string::npos&&season3.find("S02 E01")==std::string::npos);
+    LoadHistory();const std::string watchFile=HistoryPath();std::remove(watchFile.c_str());s_history.clear();
+    assert(NuvioNativeBeginWatching("tt-series",245)==0);
+    assert(NuvioNativeSaveProgress(120,2400));
+    assert(NuvioNativeResumePercent("tt-series")==5&&NuvioNativeResumeSeason("tt-series")==3);
+    ResetHistory();LoadHistory();assert(NuvioNativeResumePosition("tt-series")==120);
+    assert(WithContinueWatching("#catalog\n").find("Continue Watching")!=std::string::npos);
+    assert(Videos("tt-series",3).find("#resume\t245\n")!=std::string::npos);
+    assert(NuvioNativeBeginWatching("tt-series",245)==120);
+    assert(NuvioNativeBeginWatching("tt-series",246)==0); // another episode starts at zero
+    assert(NuvioNativeSaveProgress(2350,2400)&&NuvioNativeResumePosition("tt-series")==0);
+    assert(NuvioNativeBeginWatching("tt-series",245)==0&&NuvioNativeSaveProgress(120,2400));
+    const std::string owner=s_owner;s_owner="another-account";LoadHistory();assert(s_history.empty());
+    s_owner=owner;LoadHistory();assert(NuvioNativeResumePosition("tt-series")==120);
+    assert(SelectProfile(2));LoadHistory();assert(s_history.empty());
+    assert(SelectProfile(1));LoadHistory();assert(NuvioNativeResumePosition("tt-series")==120);
+    assert(NuvioNativeRemoveProgress("tt-series"));std::remove(watchFile.c_str());ResetHistory();
+
     // Startup restores saved credentials without starting device pairing.
     s_accountState=2;s_access.clear();s_refresh="mock-refresh";s_tokenExpires=0;
     Reply("/auth/v1/token?grant_type=refresh_token",503,"{}");

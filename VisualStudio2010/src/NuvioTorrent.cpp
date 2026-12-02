@@ -348,11 +348,13 @@ struct NuvioTorrent::Impl {
         }
         return !peers.empty();
     }
-    void Dht(size_t targetPeers) {
-        phase=1;std::vector<Endpoint> nodes;
+    std::vector<Endpoint> dhtNodes;
+    void Dht(size_t targetPeers,DWORD budget=8000) {
+        phase=1;std::vector<Endpoint> &nodes=dhtNodes;
+        const DWORD deadline=GetTickCount()+budget;
         const char *hosts[]={"dht.transmissionbt.com","router.bittorrent.com","dht.libtorrent.org"};
-        for(int i=0;i<3&&!quit;++i){Endpoint e;if(Resolve(hosts[i],e.ip)){e.port=i==2?25401:6881;nodes.push_back(e);}}
-        for(int query=0;query<32&&!quit&&peers.size()<targetPeers;++query) {
+        if(nodes.empty())for(int i=0;i<3&&!quit;++i){Endpoint e;if(Resolve(hosts[i],e.ip)){e.port=i==2?25401:6881;nodes.push_back(e);}}
+        for(int query=0;query<32&&!quit&&peers.size()<targetPeers&&(LONG)(deadline-GetTickCount())>0;++query) {
             int best=-1;
             for(size_t i=0;i<nodes.size();++i)if(!nodes[i].visited) {
                 if(best<0||nodes[i].id.empty())best=(int)i;
@@ -748,14 +750,17 @@ bool NuvioTorrent::Open(const std::string &magnet,std::string &error) {
         TLOG("Torrent: tracker %d/%d ok=%d peers=%d",(int)i+1,(int)m->trackers.size(),trackerOk?1:0,(int)m->peers.size());
     }
     // Try discovered/explicit peers first; do not delay working TCP peers behind a DHT crawl.
-    if(m->peers.empty()&&!m->quit)m->Dht(24);
-    bool fromCache=!m->peers.empty()&&m->LoadCachedMetadata();
+    bool fromCache=m->LoadCachedMetadata();
+    if(m->peers.empty()&&!m->quit&&!fromCache)m->Dht(8);
     bool ready=fromCache||(!m->peers.empty()&&m->Metadata(0));
     if(!ready&&!m->quit&&m->nextMetadataPeer<m->peers.size())ready=m->Metadata(m->nextMetadataPeer);
-    if(!ready&&!m->quit) {
+    // Try new TCP peers as soon as a small DHT batch arrives, instead of
+    // waiting for a full 64-peer crawl before the first useful handshake.
+    for(int batch=0;batch<4&&!ready&&!m->quit;++batch) {
         size_t firstNew=m->peers.size();
-        m->Dht(64);
-        if(m->peers.size()>firstNew)ready=m->Metadata(firstNew);
+        m->Dht((std::min)((size_t)64,firstNew+8));
+        if(m->peers.size()>firstNew)ready=m->Metadata(firstNew,15000);
+        else if(firstNew>=64)break;
     }
     if(!ready&&!m->quit) {
         m->SyncFlags();bool retry=false;

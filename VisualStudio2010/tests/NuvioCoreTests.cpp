@@ -6,6 +6,7 @@
 #include <cassert>
 #include <cstring>
 #include <cstdio>
+#include <cstdlib>
 
 static NuvioCatalog g_catalog;
 
@@ -26,6 +27,17 @@ static void TypeText(NuvioState *s, const char *text)
 
 int main(int argc, char **argv)
 {
+    _set_error_mode(_OUT_TO_STDERR);_set_abort_behavior(0,_WRITE_ABORT_MSG|_CALL_REPORTFAULT);
+    assert(NuvioLanguage()==0&&std::strcmp(NuvioTranslate("Settings"),"Settings")==0);
+    NuvioSetLanguage(1);assert(std::strcmp(NuvioTranslate("Settings"),"Configuracoes")==0);
+    assert(std::strcmp(NuvioTranslate("user-provided title"),"user-provided title")==0);
+    const char *languageFile="obj/NativeTests/test_ui_language.cfg";
+    assert(NuvioLanguageSave(languageFile));NuvioSetLanguage(0);
+    assert(NuvioLanguageLoad(languageFile)&&NuvioLanguage()==1);std::remove(languageFile);
+    assert(!NuvioLanguageLoad(languageFile)&&NuvioLanguage()==0);
+    assert(NuvioLocalizeMessage("Abrindo video...  [Nuvio]")=="Opening video...  [Nuvio]");
+    NuvioSetLanguage(1);assert(NuvioLocalizeMessage("Opening video...  [Nuvio]")=="Abrindo video...  [Nuvio]");
+    NuvioSetLanguage(0);
     // Title hints are only advisory; the native decoder still inspects the stream.
     assert(ClassifyStream("Filme 720p H.264 AVC").support == STREAM_OK);
     assert(ClassifyStream("Filme XviD SD").support == STREAM_OK);
@@ -180,7 +192,10 @@ int main(int argc, char **argv)
     assert(NuvioSettingsItemCount(0)==3 && NuvioSettingsItemCount(2)==2);
     assert(NuvioSettingsItemEnabled(0,0));
     assert(NuvioSettingsItemEnabled(0,1));
-    assert(!NuvioSettingsItemEnabled(1,0));
+    assert(NuvioSettingsItemEnabled(1,0));
+    NuvioState languageState=state;languageState.settingsCategory=1;languageState.settingsCategoriesFocused=false;languageState.selectedRow=0;
+    NuvioSelect(&languageState,-1);assert(languageState.screen==NUVIO_SCREEN_LANGUAGE);
+    NuvioBack(&languageState);assert(languageState.screen==NUVIO_SCREEN_SETTINGS&&languageState.settingsCategory==1&&languageState.selectedRow==0);
     assert(NuvioSettingsItemEnabled(2,0) && NuvioSettingsItemEnabled(2,1));
     assert(!NuvioSettingsItemEnabled(4,1));
     NuvioSelect(&state,-1); // Enter "Voce", then open account information.
