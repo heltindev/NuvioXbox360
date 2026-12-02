@@ -1,5 +1,7 @@
 # Playback compatibility checklist
 
+**December 1, 2026 milestone:** the maintainer reports successful 720p playback on physical Xbox 360 after the latest torrent piece-recovery patch. 1080p still fails. This is not confirmation of all 720p files or codecs.
+
 Updated December 1, 2026 — v0.1.0-alpha.3 / Xbox UI8.1.
 
 For the complete prioritized backlog, see [the project checklist](CHECKLIST.md).
@@ -94,7 +96,8 @@ No GPU integration or 1080p hardware result is claimed by the current build.
 
 ## Release validation and hardware follow-up
 
-- [ ] Confirm full local-file, HTTP and torrent playback on a physical Xbox 360.
+- [x] Initial 720p playback reported working on physical Xbox 360.
+- [ ] Confirm repeatable local-file, HTTP and torrent playback and diagnose 1080p failure.
 - [ ] Confirm UI8.1 settings marker, QR login, search and account switching.
 - [ ] Confirm long playback, cancellation, pause/seek and A/V synchronization.
 

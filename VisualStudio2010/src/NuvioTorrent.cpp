@@ -177,7 +177,7 @@ struct Endpoint {
 };
 static void CompactPeers(const std::string &s,std::vector<Endpoint> &out) {
     if(s.size()%6)return;
-    for(size_t i=0;i+6<=s.size()&&out.size()<64;i+=6) {
+    for(size_t i=0;i+6<=s.size()&&out.size()<160;i+=6) {
         Endpoint e;std::memcpy(&e.ip,s.data()+i,4);
         e.port=((unsigned char)s[i+4]<<8)|(unsigned char)s[i+5];
         if(e.ip&&e.ip!=0xFFFFFFFF&&e.port&&std::find(out.begin(),out.end(),e)==out.end())out.push_back(e);
@@ -216,14 +216,15 @@ struct NuvioTorrent::Impl {
     __int64 position,fileOffset,fileSize,totalSize;
     int pieceLength,selectedFile,peerIndex,metadataId,nextPeer;
     size_t nextMetadataPeer;
-    std::vector<unsigned char> tried;
+    std::vector<unsigned char> tried,dead,good;
+    bool refreshed;
     int metadataRejected;
     bool choked,supportsExtension;
     unsigned clock;
     struct Cache {int piece;unsigned age;std::vector<unsigned char> bytes;Cache():piece(-1),age(0){}};
     Cache cache[2];
     Impl():quit(0),phase(0),peer(INVALID_SOCKET),control(INVALID_SOCKET),position(0),fileOffset(0),
-        fileSize(0),totalSize(0),pieceLength(0),selectedFile(-1),peerIndex(-1),metadataId(0),nextPeer(0),nextMetadataPeer(0),metadataRejected(0),choked(true),supportsExtension(false),clock(0) {
+        fileSize(0),totalSize(0),pieceLength(0),selectedFile(-1),peerIndex(-1),metadataId(0),nextPeer(0),nextMetadataPeer(0),refreshed(false),metadataRejected(0),choked(true),supportsExtension(false),clock(0) {
         InitializeCriticalSection(&lock);
     }
     ~Impl(){Close(peer);Close(control);DeleteCriticalSection(&lock);}
@@ -392,6 +393,14 @@ struct NuvioTorrent::Impl {
             if(n>1&&!Receive(peer,&payload[0],n-1,deadline))return false;
             if(id==0)choked=true;if(id==1)choked=false;
             if(id==5)bitfield=payload;
+            if(id==4&&payload.size()==4&&!pieceHashes.empty()) {
+                const U32 have=Read32(payload.data());
+                const size_t count=pieceHashes.size()/20;
+                if(have<count) {
+                    if(bitfield.size()<(count+7)/8)bitfield.resize((count+7)/8,0);
+                    bitfield[have/8]=(char)((unsigned char)bitfield[have/8]|(0x80>>(have%8)));
+                }
+            }
             if(id==20&&payload.size()>1&&(unsigned char)payload[0]==2) {
                 Value pex;if(Parser(payload.substr(1)).Parse(pex))CompactPeers(pex.Get("added").text,peers);
             }
@@ -424,23 +433,30 @@ struct NuvioTorrent::Impl {
         }
         return true;
     }
+    // Keeps per-peer flags in step with the (growing) peer list.
+    void SyncFlags() {
+        if(tried.size()<peers.size())tried.resize(peers.size(),0);
+        if(dead.size()<peers.size())dead.resize(peers.size(),0);
+        if(good.size()<peers.size())good.resize(peers.size(),0);
+    }
     // Races up to 'count' untried peers with non-blocking connects and keeps the first socket that
     // completes (most swarm peers are unreachable, so trying them one by one wastes the whole window).
     // Returns the peer index (socket stored in 'peer'), -1 if none connected, -2 if no untried peer is left.
+    // 'tried' is per phase/piece; 'dead' marks peers that never accepted a TCP connection.
     int ConnectAny(size_t first,int count,int timeout) {
         Close(peer);peerIndex=-1;metadataId=0;choked=true;supportsExtension=false;bitfield.clear();
-        if(tried.size()<peers.size())tried.resize(peers.size(),0);
+        SyncFlags();
         SOCKET socks[8];int index[8];char state[8];int n=0;bool attempted=false;
         if(count>8)count=8;
         for(size_t i=first;i<peers.size()&&n<count;++i) {
-            if(tried[i])continue;
+            if(tried[i]||dead[i])continue;
             tried[i]=1;attempted=true;
             SOCKET s=NewSocket(SOCK_STREAM);
             if(s==INVALID_SOCKET){tried[i]=0;break;}
             sockaddr_in address=Address(peers[i]);
             int result=connect(s,(sockaddr*)&address,sizeof(address));
             int error=result==SOCKET_ERROR?WSAGetLastError():0;
-            if(result==SOCKET_ERROR&&error!=WSAEWOULDBLOCK&&error!=WSAEINPROGRESS){closesocket(s);continue;}
+            if(result==SOCKET_ERROR&&error!=WSAEWOULDBLOCK&&error!=WSAEINPROGRESS){closesocket(s);dead[i]=1;continue;}
             socks[n]=s;index[n]=(int)i;state[n]=0;++n;
         }
         if(!attempted)return -2;
@@ -466,9 +482,11 @@ struct NuvioTorrent::Impl {
         int connected=0;
         for(int i=0;i<n;++i)if(state[i]==2)++connected;
         for(int i=0;i<n;++i) {
+            if(state[i]==1)dead[index[i]]=1;
             if(i==winner)continue;
             // Peers that were still pending or already connected but unused stay available for the next round.
             if(winner>=0&&state[i]!=1)tried[index[i]]=0;
+            else if(winner<0&&state[i]==0)dead[index[i]]=1; // never answered before the timeout
             closesocket(socks[i]);
         }
         TLOG("Torrent: connect race %d peers, %d connected",n,connected);
@@ -476,22 +494,23 @@ struct NuvioTorrent::Impl {
         Set(peer,socks[winner]);
         return index[winner];
     }
-    // Connects to the next reachable peer that advertises BEP 10 extensions. Returns peer index or -1.
-    int ConnectBatch(size_t first,int timeout,DWORD limit) {
+    // Connects to the next reachable peer (optionally one that advertises BEP 10). Returns peer index or -1.
+    int ConnectBatch(size_t first,int timeout,DWORD limit,bool needExtension=true) {
         while(!quit&&(LONG)(limit-GetTickCount())>0) {
             int won=ConnectAny(first,8,timeout);
             if(won==-2)return -1;
             if(won<0)continue;
             const bool ok=Handshake(won,GetTickCount()+4000);
             TLOG("Torrent: peer #%d handshake=%d ext=%d",won,ok?1:0,supportsExtension?1:0);
-            if(ok&&supportsExtension)return won;
+            if(ok)good[won]=1;
+            if(ok&&(supportsExtension||!needExtension))return won;
         }
         return -1;
     }
     bool Metadata(size_t firstPeer) {
         phase=2;
         DWORD totalDeadline=GetTickCount()+45000;
-        if(tried.size()<peers.size())tried.resize(peers.size(),0);
+        SyncFlags();
         for(;!quit&&(LONG)(totalDeadline-GetTickCount())>0;) {
             const int p=ConnectBatch(firstPeer,4000,totalDeadline);
             if(p<0)break;
@@ -593,11 +612,30 @@ struct NuvioTorrent::Impl {
         if(name.size()>255)name.resize(255);
         phase=3;return true;
     }
-    bool Interested() {
-        DWORD deadline=GetTickCount()+10000;
-        if(!Message(2,"",deadline))return false;
+    bool HasPiece(int piece) {
+        const size_t at=(size_t)piece/8;
+        return at<bitfield.size()&&(((unsigned char)bitfield[at])&(0x80>>(piece%8)))!=0;
+    }
+    // Asks the peer to unchoke us, waits (without consuming partial messages) for its bitfield and
+    // rejects peers that do not have the piece, instead of waiting for data that will never come.
+    bool Interested(int piece) {
+        if(choked&&!Message(2,"",GetTickCount()+5000))return false;
+        DWORD deadline=GetTickCount()+3000;
+        while(!quit&&bitfield.empty()&&Wait(peer,false,deadline)) {
+            int id;std::string payload;
+            if(!ReadMessage(id,payload,GetTickCount()+5000))return false;
+        }
+        if(!HasPiece(piece)) {
+            TLOG("Torrent: peer #%d lacks piece %d (bitfield %d bytes)",peerIndex,piece,(int)bitfield.size());
+            return false;
+        }
+        deadline=GetTickCount()+20000;
         while(choked&&!quit) {
-            int id;std::string payload;if(!ReadMessage(id,payload,deadline))return false;
+            int id;std::string payload;
+            if(!Wait(peer,false,deadline)||!ReadMessage(id,payload,GetTickCount()+5000)) {
+                TLOG("Torrent: peer #%d never unchoked us",peerIndex);
+                return false;
+            }
         }
         return !quit;
     }
@@ -625,20 +663,47 @@ struct NuvioTorrent::Impl {
         }
         return !quit&&Sha1(&bytes[0],bytes.size())==pieceHashes.substr((size_t)piece*20,20);
     }
+    // One more tracker + DHT round when every known peer has failed for the current piece.
+    void RefreshPeers() {
+        refreshed=true;
+        TLOG("Torrent: refreshing peers (%d known)",(int)peers.size());
+        for(size_t i=0;i<trackers.size()&&i<12&&!quit;++i)Tracker(trackers[i]);
+        if(!quit)Dht(peers.size()+24);
+        SyncFlags();phase=4;
+        TLOG("Torrent: refresh done, %d peers",(int)peers.size());
+    }
     Cache *Piece(int piece) {
         for(int i=0;i<2;++i)if(cache[i].piece==piece){cache[i].age=++clock;return &cache[i];}
         int slot=cache[0].piece<0?0:cache[1].piece<0?1:cache[0].age<cache[1].age?0:1;
         Cache &item=cache[slot];item.piece=-1;phase=4;
-        const int attempts=(std::min)(16,(int)peers.size()+1);
-        for(int attempt=0;attempt<attempts&&!quit;++attempt) {
+        SyncFlags();
+        // 'tried' is per piece: every reachable peer gets a chance, unreachable ones ('dead') are skipped.
+        std::fill(tried.begin(),tried.end(),(unsigned char)0);
+        if(peerIndex>=0&&peerIndex<(int)tried.size())tried[peerIndex]=1;
+        const DWORD limit=GetTickCount()+90000;
+        for(int attempt=0;attempt<48&&!quit&&(LONG)(limit-GetTickCount())>0;++attempt) {
             if(peerIndex<0) {
-                if(peers.empty())break;
-                int candidate=nextPeer++%(int)peers.size();
-                if(!ConnectPeer(candidate))continue;
+                int next=-1;
+                // Prefer peers that already accepted a TCP connection earlier.
+                for(size_t i=0;i<peers.size()&&next<0;++i)if(good[i]&&!tried[i]&&!dead[i])next=(int)i;
+                if(next>=0) {
+                    tried[next]=1;
+                    if(!ConnectPeer(next,4500)){Close(peer);peerIndex=-1;continue;}
+                } else {
+                    next=ConnectBatch(0,4000,limit,false);
+                    if(next<0) {
+                        if(!refreshed&&!quit){RefreshPeers();continue;}
+                        break;
+                    }
+                }
             }
-            if((!choked||Interested())&&Download(piece,item.bytes)) {
-                item.piece=piece;item.age=++clock;phase=5;return &item;
+            const int usedPeer=peerIndex;
+            if(Interested(piece)&&Download(piece,item.bytes)) {
+                item.piece=piece;item.age=++clock;phase=5;
+                TLOG("Torrent: piece %d ok via peer #%d",piece,usedPeer);
+                return &item;
             }
+            TLOG("Torrent: piece %d failed via peer #%d",piece,usedPeer);
             Close(peer);peerIndex=-1;
         }
         Fail(quit?"Torrent cancelado.":"Peers indisponiveis ou parte do torrent sem verificacao valida.");

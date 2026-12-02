@@ -1,4 +1,6 @@
-# Checklist — NuvioXbox360
+# Checklist
+
+ — NuvioXbox360
 
 Updated December 1, 2026. The video-loading failure remains under investigation.
 
@@ -6,7 +8,8 @@ The Xbox project already includes an experimental native BitTorrent client. The 
 
 ## 1. Priority: investigate video-loading failure
 
-- [ ] Test the local XEX on physical hardware with an authorized H.264 sample up to 720p and AAC audio.
+- [x] Initial 720p playback on physical hardware reported working by the maintainer (21:01 development build; source/codec details not independently verified).
+- [ ] Repeat controlled 720p H.264/AAC HTTP, local-file and torrent tests; measure audio, frame drops and stability.
 - [ ] Reproduce the failure and copy `errores.txt` before restarting the application (the file is recreated at startup).
 - [ ] Identify the failing stage: DNS/TLS, HTTP, peers/metadata, demuxer, decoder or audio/video output.
 - [ ] Audit logs and redact tokens, private headers and full private URLs, including error messages.
@@ -21,7 +24,8 @@ The Xbox project already includes an experimental native BitTorrent client. The 
 - [ ] Run the native torrent tests and full XDK build for the current local source snapshot.
 - [x] Implement experimental parallel TCP connection attempts and expanded tracker discovery; controlled Windows torrent fixtures passed.
 - [ ] Validate tracker/DHT peer discovery and metadata retrieval with authorized test sources on hardware.
-- [ ] Test continuous reads, failure recovery and episode selection in multi-file torrents on Xbox; improve multi-peer piece scheduling and buffering.
+- [x] Implement piece availability checks, longer unchoke wait, peer reuse and parallel TCP fallback with tracker/DHT refresh.
+- [ ] Validate long reads, failure recovery and episode selection on Xbox; implement multi-peer piece downloading and buffering.
 - [ ] Measure memory use, buffering and behavior with few peers.
 
 Debrid is optional. The Windows x64 DLL cannot run on Xbox; a native client already exists and does not need to be started from scratch.
@@ -32,8 +36,9 @@ Debrid is optional. The Windows x64 DLL cannot run on Xbox; a native client alre
 - [ ] Keep FFmpeg for MP4/MKV demuxing and adapt H.264 packets to Annex B with SPS/PPS and timestamps.
 - [ ] Integrate XAV, frame rendering, queues, threads and shutdown without interfering with the UI.
 - [ ] Check dashboard video-component version dependencies and recovery from hangs.
-- [ ] Validate 720p first, then 1080p; measure memory, smoothness and A/V sync while retaining software fallback.
-- [ ] Relax the 1080p restriction only after hardware validation.
+- [x] Initial 720p playback milestone reported by maintainer.
+- [ ] Diagnose 1080p failure and validate hardware acceleration, memory, smoothness and A/V sync while retaining software fallback.
+- [ ] Establish safe runtime resolution/codec limits and fallback; 1080p currently fails on the console.
 
 This integration does not add HEVC, AV1, DRM or 10-bit video.
 

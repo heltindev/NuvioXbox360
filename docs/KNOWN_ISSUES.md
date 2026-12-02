@@ -9,7 +9,7 @@ is still unconfirmed.
 ## Confirmed report: video does not load
 
 The maintainer reports that opening a video still produces an error and does
-not load the video. **This remains unresolved.** Track it in
+not load the video. **Historical failure: initial 720p playback now works according to the maintainer; 1080p still fails and general stability remains unresolved.** Track it in
 [issue #4](https://github.com/heltindev/NuvioXbox360/issues/4).
 The newer maintainer diagnostics identified compatibility rejection, metadata failure and a player resolution cap; see [follow-up](PLAYBACK-FOLLOWUP.md). The remaining end-to-end
 root cause has not been isolated.
@@ -33,7 +33,7 @@ real account switching still need device testing.
 
 | Area | Limitation |
 | --- | --- |
-| Native video | 720p recommended; experimental source removes the resolution cap but 1080p/4K are unverified; no native HEVC/H.265, AV1 or DRM |
+| Native video | 720p recommended; experimental source removes the resolution cap but 1080p failed in the maintainer test; 4K is unverified; no native HEVC/H.265, AV1 or DRM |
 | Torrent | v1/SHA-1 TCP without protocol encryption; no uTP, v2-only, IPv6 or full swarm support |
 | Metadata | Requires reachable compatible peers; verified metadata does not guarantee video playback |
 | Profiles | PIN-protected profiles cannot be unlocked |
@@ -42,7 +42,7 @@ real account switching still need device testing.
 | Settings | Dimmed appearance/layout/integration/group-session/system actions are not implemented |
 | Subtitles | Not validated as a complete supported playback feature |
 | Conversion | External PC required; prepares full file; real AV1/TorrServer/long-video paths pending |
-| Hardware | Current end-to-end playback, long-run stability, exact A/V sync, peak RAM and frame rate unverified |
+| Hardware | Initial 720p playback reported working; long-run stability, exact A/V sync, peak RAM and frame rate unverified |
 
 ## Reporting a failure
 

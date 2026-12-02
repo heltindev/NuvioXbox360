@@ -1,5 +1,9 @@
 # Validation and its limits
 
+## December 1, 2026 — hardware milestone
+
+The maintainer reports that 720p videos now load and play on the physical console using the latest development build; 1080p does not. No sanitized console log, codec details, duration or performance measurements were independently inspected for this report. Historical release results below are retained; repeatability and compatibility remain pending.
+
 ## Current status — November 23, 2026
 
 **The maintainer reports an error and a video that does not load. End-to-end

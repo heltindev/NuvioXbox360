@@ -2,7 +2,7 @@
 
 Experimental native client for Xbox 360 RGH/JTAG. Current release: **v0.1.0-alpha.3 / UI8.1**.
 
-**Video playback remains unresolved.** The development branch now includes experimental source-selection, HTTP, multi-path diagnostics, experimental torrent connection racing and search changes; see the [playback follow-up](docs/PLAYBACK-FOLLOWUP.md). Published alpha.3 build and test results do not validate this newer snapshot.
+**Milestone: 720p playback on physical Xbox 360 reported working by the maintainer on December 1, 2026. 1080p playback still fails.** The development branch now includes experimental source-selection, HTTP, multi-path diagnostics, experimental torrent connection racing and search changes; see the [playback follow-up](docs/PLAYBACK-FOLLOWUP.md). Published alpha.3 build and test results do not validate this newer snapshot.
 
 ## Download and install
 
@@ -14,7 +14,8 @@ Build marker: `Xbox UI8.1 - 01.12.2026`. For testing, prefer **H.264 up to 720p 
 
 ## Remaining work
 
-- [ ] Fix the video-loading failure and confirm local-file, HTTP and torrent playback on Xbox.
+- [x] Achieve initial 720p playback on physical Xbox 360 (maintainer report, 21:01 development build).
+- [ ] Validate repeatable local-file, HTTP and torrent playback, audio sync, long sessions and 1080p.
 - [ ] Validate compatible add-on filters and PC conversion for 1080p, 4K and HEVC sources.
 - [ ] Add and test Vorbis and Opus audio decoding.
 - [ ] Support providers that require TLS 1.3.

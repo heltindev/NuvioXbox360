@@ -1,6 +1,8 @@
 # Roadmap
 
-## Highest priority: unresolved playback
+## Highest priority: playback stability and expanded compatibility
+
+- [x] Initial 720p playback reported working on physical Xbox 360 (December 1, 2026). 1080p still fails.
 
 - [ ] Reproduce and fix [video-loading failure #4](https://github.com/heltindev/NuvioXbox360/issues/4).
 - [ ] Identify the failing stage: peers, metadata, pieces, container, decoder or output.
