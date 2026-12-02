@@ -42,6 +42,7 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <cctype>
 
 namespace {
 
@@ -649,7 +650,10 @@ static std::string StreamHintText(const picojson::value &stream) {
             text+=" "+value+"p";
     } else if(resolution.is<double>()) {
         const double height=resolution.get<double>();
-        if(height>720&&height<100000)text+=" 1080p";
+        if(height>=4320&&height<100000)text+=" 4320p";
+        else if(height>=2160)text+=" 2160p";
+        else if(height>=1440)text+=" 1440p";
+        else if(height>720)text+=" 1080p";
     }
     return text;
 }
@@ -657,12 +661,12 @@ static std::string StreamHintText(const picojson::value &stream) {
 // Known incompatible sources should fail before metadata download/decoder allocation.
 static StreamCompat StreamSupportHint(const picojson::value &stream) {
     const StreamCompat result=ClassifyStream(StreamHintText(stream));
-    if(result.support==STREAM_UNSUPPORTED)return result;
+    if(result.reason[0])return StreamCompatImpl::Make(STREAM_UNSUPPORTED,result.reason);
     const picojson::value &depth=Field(StreamParsed(stream),"bit_depth");
     const std::string depthText=StreamText(depth);
     if((depth.is<double>()&&depth.get<double>()>8)||
        depthText=="10"||depthText=="12"||depthText=="16")
-        return StreamCompatImpl::Block("Video acima de 8-bit");
+        return StreamCompatImpl::Make(STREAM_UNSUPPORTED,"Video acima de 8-bit");
     return result;
 }
 static bool UnsupportedVideo(const picojson::value &stream) {
@@ -721,6 +725,7 @@ static std::string Sources(const std::string &id, int episode) {
     if (video.empty()) { Error("Choose an episode first."); return ""; }
     std::string out = "#sources\n";
     int count = 0, failed = 0, queried = 0;
+    // No built-in stream providers: only enabled addons installed for this profile.
     for (size_t i = 0; i < s_addons.size() && count < 64; ++i) {
         CloudAddon &a = s_addons[i];
         if (!a.enabled) continue;
@@ -752,22 +757,86 @@ static std::string Sources(const std::string &id, int episode) {
             const std::string url = AsString(Field(stream, "url"));
             if (!torrent && url.empty() && AsString(Field(stream, "externalUrl")).empty()) continue;
             // Source URLs and provider keys remain off the television and logs.
+            const StreamTier tier=ClassifyTier(StreamHintText(stream));
+            const picojson::value &depth=Field(StreamParsed(stream),"bit_depth");
+            const std::string depthText=StreamText(depth);
+            if(tier==TIER_HIDDEN||(depth.is<double>()&&depth.get<double>()>8)||
+               depthText=="10"||depthText=="12"||depthText=="16")continue;
+            if(tier==TIER_DOWNLOAD&&!torrent)continue;
             const StreamCompat compat=StreamSupportHint(stream);
             // Leading '! ' is an internal flag for titles shortened for the TV.
             out += "[" + SourceLanguageCountry(stream) + "] " +
-                (compat.support==STREAM_UNSUPPORTED?"! ":"") +
-                SafeText(label, 48) + " | " + SafeText(desc, 70) +
-                (compat.support==STREAM_UNSUPPORTED?
+                (compat.support==STREAM_UNSUPPORTED&&tier!=TIER_DOWNLOAD?"! ":"") +
+                (tier==TIER_DOWNLOAD?"[1080p/4K] ":"") + SafeText(label, 48) + " | " + SafeText(desc, 70) +
+                (compat.support==STREAM_UNSUPPORTED&&tier!=TIER_DOWNLOAD?
                     std::string(" [Conversao: ")+compat.reason+"]":
                     torrent ? " [Torrent]" : " [Video]") + "\n";
             ++count;
             s_sources.push_back(stream);
         }
     }
+    if(!queried){Error("No enabled streaming addon. Install one in Settings > Add-ons.");return out;}
     if (!count && failed && failed == queried) { Error("Stream addons unavailable. Retry with X."); return ""; }
     return out;
 }
 
+// Bounded disk cache for anonymous, public resources only. Account-specific
+// manifests, search terms, addon credentials and session tokens never enter it.
+static bool PublicCacheUrl(const std::string &url,bool image) {
+    const std::string prefix=image?"https://image.tmdb.org/t/p/":"https://catalog.nuvio.tv/catalog/";
+    if(url.compare(0,prefix.size(),prefix)!=0||url.size()>512||url.find("..")!=std::string::npos||url.find_first_of("?#\\\r\n\t")!=std::string::npos)return false;
+    for(size_t i=prefix.size();i<url.size();++i) {
+        const unsigned char c=(unsigned char)url[i];
+        if(!std::isalnum(c)&&c!='/'&&c!='-'&&c!='_'&&c!='.'&&c!=':')return false;
+    }
+    return true;
+}
+static std::string PublicCachePath(const std::string &url,bool image) {
+    unsigned long h=2166136261UL;
+    for(size_t i=0;i<url.size();++i)h=(h^(unsigned char)url[i])*16777619UL;
+    char buf[64];std::sprintf(buf,"game:\\NuvioCache\\%c%02u.dat",image?'i':'c',(unsigned)(h%(image?64:32)));
+    return buf;
+}
+static bool PublicCacheRead(const std::string &url,bool image,std::string &body) {
+#ifdef NUVIO_BACKEND_TEST
+    return false;
+#else
+    if(!PublicCacheUrl(url,image))return false;
+    FILE *f=std::fopen(PublicCachePath(url,image).c_str(),"rb");if(!f)return false;
+    unsigned long stamp=0,len=0,bytes=0;bool ok=false;
+    const unsigned long now=(unsigned long)std::time(NULL);
+    if(std::fread(&stamp,4,1,f)==1&&std::fread(&len,4,1,f)==1&&std::fread(&bytes,4,1,f)==1&&
+       len==url.size()&&bytes>0&&bytes<=512*1024&&stamp<=now&&now-stamp<(image?86400UL:7200UL)) {
+        std::string key(len,'\0'),data(bytes,'\0');
+        if(std::fread(&key[0],1,len,f)==len&&key==url&&std::fread(&data[0],1,bytes,f)==bytes) {
+            body.swap(data);ok=true;
+        }
+    }
+    std::fclose(f);return ok;
+#endif
+}
+static void PublicCacheWrite(const std::string &url,bool image,const std::string &body) {
+#ifndef NUVIO_BACKEND_TEST
+    if(!PublicCacheUrl(url,image)||body.empty()||body.size()>512*1024)return;
+    CreateDirectoryA("game:\\NuvioCache",NULL);
+    std::string path=PublicCachePath(url,image),tmp=path+".tmp";
+    FILE *f=std::fopen(tmp.c_str(),"wb");if(!f)return;
+    unsigned long stamp=(unsigned long)std::time(NULL),len=(unsigned long)url.size(),bytes=(unsigned long)body.size();
+    bool ok=std::fwrite(&stamp,4,1,f)==1&&std::fwrite(&len,4,1,f)==1&&std::fwrite(&bytes,4,1,f)==1&&
+        std::fwrite(url.data(),1,len,f)==len&&std::fwrite(body.data(),1,bytes,f)==bytes;
+    if(std::fclose(f)!=0)ok=false;
+    if(ok){DeleteFileA(path.c_str());MoveFileA(tmp.c_str(),path.c_str());}
+    DeleteFileA(tmp.c_str());
+#endif
+}
+static bool PublicCatalogJson(const std::string &url,picojson::value &v,bool force) {
+    std::string cached;
+    if(!force&&PublicCacheRead(url,false,cached)&&Parse(cached,v))return true;
+    const Http::Response r=Http::Get(url,"User-Agent: NUVIO/0.7\r\nAccept: application/json\r\n",14000);
+    if(r.status==200&&Parse(r.body,v)){PublicCacheWrite(url,false,r.body);return true;}
+    if(PublicCacheRead(url,false,cached)&&Parse(cached,v))return true;
+    return false;
+}
 static bool HttpJson(const std::string &url, picojson::value &v) {
     const Http::Response r = Http::Get(url, "User-Agent: NUVIO/0.7\r\nAccept: application/json\r\n", 14000);
     if (r.status != 200) {
@@ -871,8 +940,11 @@ static bool PullAddons() {
             if (s_addons[j].base == addon.base) addon.manifest = s_addons[j].manifest;
         loaded.push_back(addon);
     }
+    bool changed=loaded.size()!=s_addons.size();
+    for(size_t i=0;!changed&&i<loaded.size();++i)
+        changed=loaded[i].base!=s_addons[i].base||loaded[i].enabled!=s_addons[i].enabled;
     s_addons.swap(loaded);
-    ClearCatalogCache(); // Explicit refresh or addon edits must invalidate old discovery data.
+    if(changed)ClearCatalogCache();
     s_addonsLoaded = true;
     s_addonsComplete = a.size() <= 64;
     return true;
@@ -990,25 +1062,27 @@ static bool RequiresFilter(const picojson::value &catalog, bool search) {
     return false;
 }
 
-static std::string Catalog(int page, const std::string &query) {
+static std::string Catalog(int page, const std::string &query,bool force=false) {
     if (s_profile < 1 || !EnsureAuth()) return "";
     if (!s_addonsLoaded && !PullAddons()) return "";
     const bool search=!query.empty();
     const unsigned long now=GetTickCount();
     for(size_t i=0;i<s_catalogCache.size();++i) {
         const CatalogCacheEntry &cached=s_catalogCache[i];
-        if(cached.profile==s_profile&&cached.page==page&&cached.query==query&&
-            (unsigned long)(now-cached.stamp)<300000) {
+        if(!force&&cached.profile==s_profile&&cached.page==page&&cached.query==query&&
+            (unsigned long)(now-cached.stamp)<1800000) {
             s_art=cached.art;s_error.clear();return cached.body;
         }
     }
     // The default catalog is a local fallback, never silently pushed to the account.
+    // Manifest results belong to the installed addon list; do not fetch twice.
     std::vector<CloudAddon> sources = s_addons;
     bool hasCatalog = false, officialInstalled = false;
     for (size_t i = 0; i < sources.size(); ++i) {
         if (Canonical(sources[i].base).find(kDefaultCatalog) == 0) officialInstalled = true;
         if (!sources[i].enabled) continue;
         LoadManifest(sources[i]);
+        s_addons[i].manifest=sources[i].manifest;
         const picojson::value &cs = Field(sources[i].manifest, "catalogs");
         if(cs.is<picojson::array>()) {
             const picojson::array &descriptors=cs.get<picojson::array>();
@@ -1040,13 +1114,15 @@ static std::string Catalog(int page, const std::string &query) {
             if (!search && Field(descriptor, "showInHome").is<bool>() &&
                 !Field(descriptor, "showInHome").get<bool>()) continue;
             // Page through descriptor groups as well as their items to keep boot bounded.
-            if (!search && attempted++ / 8 != page) continue;
+            if (!search && attempted++ / 4 != page) continue;
             if (search && attempted++ >= 8) break;
             std::string path = "/catalog/" + Encode(type) + "/" + Encode(id);
             if (search) path += "/search=" + Encode(query);
             path += ".json";
             picojson::value data;
-            if (!HttpJson(AddonUrl(base, path), data)) continue;
+            if (!search&&base==kDefaultCatalog) {
+                if(!PublicCatalogJson(AddonUrl(base,path),data,force))continue;
+            } else if (!HttpJson(AddonUrl(base, path), data)) continue;
             const picojson::value &metas = Field(data, "metas");
             if (!metas.is<picojson::array>()) continue;
             ++succeeded;
@@ -1081,7 +1157,15 @@ static std::string Catalog(int page, const std::string &query) {
         // Save fetched manifests without changing account URL/name/enabled state.
         if (source < s_addons.size()) s_addons[source].manifest = addon.manifest;
     }
-    if (!succeeded && attempted > 0) { Error("Addon catalogs unavailable. Press X to retry."); return ""; }
+    if (!succeeded && attempted > 0) {
+        for(size_t i=0;i<s_catalogCache.size();++i) {
+            const CatalogCacheEntry &cached=s_catalogCache[i];
+            if(cached.profile==s_profile&&cached.page==page&&cached.query==query) {
+                s_art=cached.art;s_error.clear();return cached.body;
+            }
+        }
+        Error("Addon catalogs unavailable. Press X to retry."); return "";
+    }
     s_art.swap(art);
     CatalogCacheEntry cached;cached.profile=s_profile;cached.page=page;
     cached.query=query;cached.body=out;cached.art=s_art;cached.stamp=GetTickCount();
@@ -1089,7 +1173,7 @@ static std::string Catalog(int page, const std::string &query) {
         if(s_catalogCache[i].profile==s_profile&&s_catalogCache[i].page==page&&s_catalogCache[i].query==query) {
             s_catalogCache.erase(s_catalogCache.begin()+i);break;
         }
-    if(s_catalogCache.size()>=3)s_catalogCache.erase(s_catalogCache.begin());
+    if(s_catalogCache.size()>=6)s_catalogCache.erase(s_catalogCache.begin());
     s_catalogCache.push_back(cached);
     return out;
 }
@@ -1104,7 +1188,7 @@ static std::string Image(const std::string &url, int width, int height, bool rou
     char dimensions[50];std::sprintf(dimensions,"|%dx%d|%d",width,height,roundAvatar?1:0);
     const std::string cacheKey=url+dimensions;
     for(size_t i=0;i<s_imageCache.size();++i)
-        if(s_imageCache[i].key==cacheKey&&(unsigned long)(GetTickCount()-s_imageCache[i].stamp)<300000)
+        if(s_imageCache[i].key==cacheKey&&(unsigned long)(GetTickCount()-s_imageCache[i].stamp)<1800000)
             return s_imageCache[i].data;
 #ifndef NUVIO_BACKEND_TEST
     MEMORYSTATUS memory; GlobalMemoryStatus(&memory);
@@ -1112,11 +1196,14 @@ static std::string Image(const std::string &url, int width, int height, bool rou
 #endif
     std::string resized=url;
     if (url.find("https://image.tmdb.org/t/p/")==0) {
-        const size_t begin=27, slash=url.find('/',begin);
+        const size_t begin=std::string("https://image.tmdb.org/t/p/").size(), slash=url.find('/',begin);
         if (slash!=std::string::npos)
-            resized=url.substr(0,begin)+(width>800?"w1280":width>185?"w342":"w185")+url.substr(slash);
+            resized=url.substr(0,begin)+(width>800?"w780":width>185?"w342":"w185")+url.substr(slash);
     }
-    const Http::Response result = Http::Get(resized, "User-Agent: NUVIO\r\n", 4500);
+    Http::Response result;
+    bool fromDisk=PublicCacheRead(resized,true,result.body);
+    if(fromDisk)result.status=200;
+    else result=Http::Get(resized,"User-Agent: NUVIO\r\n",4500);
     if (result.status != 200 || result.body.empty() || result.body.size() > 1500000) return "";
     int iw = 0, ih = 0, channels = 0;
     if (!stbi_info_from_memory((const stbi_uc*)result.body.data(),(int)result.body.size(),&iw,&ih,&channels) ||
@@ -1161,9 +1248,10 @@ static std::string Image(const std::string &url, int width, int height, bool rou
         }
     }
     stbi_image_free(rgba);
+    if(!fromDisk)PublicCacheWrite(resized,true,result.body);
     size_t cacheBytes=data.size();
     for(size_t i=0;i<s_imageCache.size();++i)cacheBytes+=s_imageCache[i].data.size();
-    while(!s_imageCache.empty()&&(cacheBytes>6*1024*1024||s_imageCache.size()>=16)) {
+    while(!s_imageCache.empty()&&(cacheBytes>16*1024*1024||s_imageCache.size()>=48)) {
         cacheBytes-=s_imageCache.front().data.size();s_imageCache.erase(s_imageCache.begin());
     }
     ImageCacheEntry cached;cached.key=cacheKey;cached.data=data;cached.stamp=GetTickCount();
@@ -1322,6 +1410,8 @@ bool NuvioNativePlaybackSource(int index,NuvioPlaybackSource *source) {
         source->url.find_first_of("\r\n")!=std::string::npos) {
         Error("Esse addon nao retornou uma fonte de video HTTP compativel.");return false;
     }
+    if(ClassifyTier(StreamHintText(stream))==TIER_DOWNLOAD&&source->url.find("magnet:?")==0)
+        return true; // The UI routes this source only to the download manager.
     std::string converter,token,mode="auto";
     const char *configPaths[]={"game:\\nuvio.cfg","D:\\nuvio.cfg","nuvio.cfg"};
     for(int p=0;p<3&&converter.empty();++p) {
@@ -1464,7 +1554,7 @@ bool NuvioNativeGet(const char *path, int maxBody, NuvioHttpData *out) {
     else if (p.find("/library.tsv?profile=") == 0) body = Library(std::atoi(p.c_str() + 21));
     else if (p.find("/catalog.tsv") == 0) {
         const size_t at = p.find("skip=");
-        body = Catalog(at == std::string::npos ? 0 : std::atoi(p.c_str() + at + 5) / 100, "");
+        body = Catalog(at == std::string::npos ? 0 : std::atoi(p.c_str() + at + 5) / 100, "", p.find("&refresh=1")!=std::string::npos);
     }
     else if (p.find("/search.tsv?q=") == 0) body = Catalog(0, Decode(p.substr(14)));
     else if (p.find("/poster/") == 0 && p.find(".rgba") != std::string::npos) {

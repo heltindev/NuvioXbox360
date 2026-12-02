@@ -18,8 +18,8 @@
 
 namespace
 {
-    const size_t MAX_VIDEO_PACKETS = 40;
-    const size_t MAX_AUDIO_PACKETS = 80;
+    const size_t MAX_VIDEO_PACKETS = 120;
+    const size_t MAX_AUDIO_PACKETS = 240;
     const int    PCM_BYTES         = 192000 * 4;     // room for several decoded audio frames
     const __int64 SKIP_READ_LIMIT  = 512 * 1024;     // forward seeks shorter than this just read
 
@@ -131,7 +131,7 @@ FFPlayer::FFPlayer()
       m_haveFrame( false ), m_frameW( 0 ), m_frameH( 0 ), m_frameColorspace( 0 ), m_frameFullRange( 0 ),
       m_brightness( 0.0f ), m_xaudio( NULL ), m_master( NULL ),
       m_voice( NULL ), m_voiceRate( 0 ), m_voiceChannels( 0 ), m_audioNext( 0 ), m_samplesAtBase( 0 ),
-      m_audioBasePts( 0 ), m_audioStarted( 0 ), m_quit( 0 ), m_seekRequest( 0 ), m_seekTarget( 0 ),
+      m_audioBasePts( 0 ), m_audioStarted( 0 ), m_rebuffering( 0 ), m_quit( 0 ), m_seekRequest( 0 ), m_seekTarget( 0 ),
       m_preparingConversion(0), m_flushing( 0 ), m_decodersParked( 0 ), m_current( 0 ), m_stream( NULL ), m_torrent( NULL ), m_subWanted( -1 ), m_subChanged( 0 ), m_file( INVALID_HANDLE_VALUE ), m_streamPos( 0 ),
       m_streamSize( -1 ), m_media( NULL ), m_hasAudio( false ), m_hasVideo( false ), m_lastShowTick( 0 ), m_duration( 0 ), m_startSeconds( 0 ), m_timeOffset( 0 ),
       m_active( false ), m_opened( 0 ), m_ended( 0 ), m_playbackFailure(0), m_paused( false ), m_wallStart( 0 ), m_wallBase( 0 ),
@@ -250,7 +250,7 @@ void FFPlayer::Open( const std::vector<std::string>& urls, const std::vector<std
     LeaveCriticalSection( &m_lock );
     m_info.clear();
     m_quit = m_seekRequest = m_flushing = m_decodersParked = 0;
-    m_opened = m_ended = m_audioStarted = 0;
+    m_opened = m_ended = m_audioStarted = m_rebuffering = 0;
     m_playbackFailure=0;
     m_paused = false;
     m_haveFrame = false;
@@ -778,7 +778,7 @@ void FFPlayer::DemuxLoop()
         // Back-pressure.
         EnterCriticalSection( &m_lock );
         bool full = m_videoQ.items.size() >= MAX_VIDEO_PACKETS || m_audioQ.items.size() >= MAX_AUDIO_PACKETS ||
-            m_videoQ.bytes>=4*1024*1024 || m_audioQ.bytes>=1024*1024;
+            m_videoQ.bytes>=12*1024*1024 || m_audioQ.bytes>=2*1024*1024;
         LeaveCriticalSection( &m_lock );
         if( full )
         {
@@ -1007,6 +1007,20 @@ bool FFPlayer::SubmitAudio( const short* pcm, int bytes, double pts, int rate, i
         Sleep( 5 );
     }
 
+    if(m_torrent&&m_hasVideo&&m_audioStarted&&st.BuffersQueued==0&&!m_paused) {
+        InterlockedExchange(&m_rebuffering,1);
+        const DWORD start=GetTickCount();
+        while(!m_quit&&!m_flushing&&GetTickCount()-start<3000) {
+            EnterCriticalSection(&m_lock);
+            bool ready=m_videoQ.items.size()>=30||m_videoQ.eof||m_audioQ.eof;
+            LeaveCriticalSection(&m_lock);
+            if(ready)break;
+            Sleep(20);
+        }
+        InterlockedExchange(&m_rebuffering,0);
+        if(m_quit||m_flushing)return false;
+    }
+
     if( bytes > AUDIO_BUFFER_BYTES )
         bytes = AUDIO_BUFFER_BYTES;
     std::vector<BYTE>& buf = m_audioBuf[m_audioNext];
@@ -1026,12 +1040,15 @@ bool FFPlayer::SubmitAudio( const short* pcm, int bytes, double pts, int rate, i
         // Longer while the video is still decoding its way to a seek target.
         DWORD waitStart = GetTickCount();
         while( m_hasVideo && !m_quit && !m_flushing && !m_ended &&
-               GetTickCount() - waitStart < ( m_reachingFloor ? 10000u : 2000u ) )
+               GetTickCount() - waitStart < ( m_reachingFloor ? 10000u : m_torrent ? 5000u : 2000u ) )
         {
             int ready = 0;
             for( int i = 0; i < FRAME_COUNT; ++i )
                 ready += m_frames[i].ready ? 1 : 0;
-            if( ready >= FRAME_COUNT - 1 )
+            EnterCriticalSection(&m_lock);
+            bool buffered=!m_torrent||m_videoQ.items.size()>=36||m_videoQ.eof;
+            LeaveCriticalSection(&m_lock);
+            if( ready >= FRAME_COUNT - 1 && buffered )
                 break;
             Sleep( 5 );
         }
@@ -1388,6 +1405,7 @@ std::wstring FFPlayer::StatusText() const
         std::wstring status=m_torrent?Widen(m_torrent->Status()):L"Abrindo video...";
         LeaveCriticalSection((CRITICAL_SECTION*)&m_lock);return status+via;
     }
+    if(m_rebuffering)return L"Rebuffering torrent - waiting for data...";
     if( m_seekRequest || ( !m_haveFrame ) )
         return L"Buffering...  " + m_info + via;
     return ( m_paused ? L"Paused  " : L"" ) + FormatTime( Position() ) + L" / " + FormatTime( m_duration ) +

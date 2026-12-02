@@ -42,7 +42,7 @@ public:
 
     void SetSpeedTest( bool on ) { m_speedTest = on; }
     bool IsSeeking() const { return m_seekRequest != 0; }
-    bool IsBuffering() const { return m_active && ( !m_opened || !m_haveFrame || m_seekRequest ); }
+    bool IsBuffering() const { return m_active && ( !m_opened || !m_haveFrame || m_seekRequest || m_rebuffering ); }
 
     void RenderFrame( const D3DRECT& screen );
 
@@ -158,13 +158,14 @@ private:
     IXAudio2MasteringVoice*    m_master;
     IXAudio2SourceVoice*       m_voice;
     int                        m_voiceRate, m_voiceChannels;
-    enum { AUDIO_BUFFERS = 6, AUDIO_BUFFER_BYTES = 192000 * 2 };
+    enum { AUDIO_BUFFERS = 24, AUDIO_BUFFER_BYTES = 192000 * 2 };
     std::vector<BYTE>          m_audioBuf[AUDIO_BUFFERS];
     std::vector<BYTE>          m_silence;   // all zero, looped while sound starts after the picture
     int                        m_audioNext;
     UINT64                     m_samplesAtBase;  // voice SamplesPlayed when m_audioBasePts was queued
     double                     m_audioBasePts;
     volatile LONG              m_audioStarted;
+    volatile LONG              m_rebuffering; // audio worker refills queues after starvation
 
     // --- state shared with workers ---
     CRITICAL_SECTION           m_lock;

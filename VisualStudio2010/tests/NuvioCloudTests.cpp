@@ -75,7 +75,14 @@ int main() {
     s_art.clear();
     assert(Catalog(0,"")==catalog&&s_art.size()==1&&s_art[0].id=="tmdb:42");
     assert(s_catalogCache.size()==1);
-    s_catalogCache[0].stamp-=300001;
+    Rows();
+    assert(PullAddons()&&s_catalogCache.size()==1);
+    assert(Catalog(0,"")==catalog);
+    assert(PublicCacheUrl("https://catalog.nuvio.tv/catalog/movie/trending.json",false));
+    assert(!PublicCacheUrl("https://catalog.nuvio.tv/catalog/movie/trending.json?token=private",false));
+    assert(!PublicCacheUrl("https://images.test/poster.jpg",true));
+    assert(PublicCacheUrl("https://image.tmdb.org/t/p/w342/abc.jpg",true));
+    s_catalogCache[0].stamp-=1800001;
     Reply("/catalog/movie/trending.json?config=a%2Fb",200,
         "{\"metas\":[{\"id\":\"tmdb:42\",\"name\":\"Upcoming\",\"poster\":\"https://images.test/p.jpg\"}]}");
     assert(Catalog(0,"")==catalog); // Expired entries must really fetch again.
@@ -83,7 +90,7 @@ int main() {
     const std::string cachedImage=Image("https://images.test/cache.pgm",32,32,false);
     assert(cachedImage.size()==8+32*32*4);
     assert(Image("https://images.test/cache.pgm",32,32,false)==cachedImage);
-    s_imageCache[0].stamp-=300001;
+    s_imageCache[0].stamp-=1800001;
     Reply("https://images.test/cache.pgm",200,"P5\n1 1\n255\n\037");
     assert(Image("https://images.test/cache.pgm",32,32,false)!=cachedImage);
     Reply("/stream/movie/tmdb%3A42.json?config=a%2Fb",200,
@@ -164,7 +171,13 @@ int main() {
     assert(Parse("{\"clientResolve\":{\"stream\":{\"raw\":{\"parsed\":{\"codec\":[],\"languages\":null}}}}}",desktop));
     assert(StreamSupportHint(desktop).support==STREAM_UNKNOWN);
 
-    // Restore HEVC to verify the configured conversion path still works below.
+    // Eligible high-resolution torrents remain available for DOWNLOAD ONLY.
+    picojson::value high;
+    assert(Parse("{\"infoHash\":\"0123456789012345678901234567890123456789\",\"name\":\"1080p H264\"}",high));
+    s_sources.clear();s_sources.push_back(high);
+    assert(NuvioNativePlaybackSource(0,&playable)&&playable.url.find("magnet:?")==0);
+    // Restore HEVC explicitly (hdr was reused in earlier tests).
+    assert(Parse("{\"url\":\"https://video.test/huge.mp4\",\"name\":\"4K HEVC HDR\"}",hdr));
     s_sources.clear();s_sources.push_back(hdr);
 
     // The conversion job is prepared on the player worker, without HTTP on the UI thread.
@@ -224,6 +237,9 @@ int main() {
     Reply("https://catalog.nuvio.tv/manifest.json",200,manifest);
     Reply("/catalog/movie/trending.json",200,"{\"metas\":[]}");
     assert(Catalog(0,"")=="#catalog\n");
+    Art localTest;localTest.id="tt00";localTest.kind="movie";s_art.push_back(localTest);
+    assert(Sources("tt00",-1).find("#sources")==0||s_sources.empty());
+    assert(s_sources.empty());
     // Library uses its original addon and IDs, with a valid empty response.
     Reply("sync_pull_library",200,
         "[{\"content_id\":\"tmdb:42\",\"content_type\":\"movie\",\"name\":\"Saved\","

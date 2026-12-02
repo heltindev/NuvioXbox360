@@ -435,7 +435,8 @@ static void DrawAuthBackground(NuvioGraphics &g) {
         const int r=31-x/32,b=61-x/16;
         g.Rect((float)x,0,4,SCREEN_HEIGHT,Color(r>9?r:9,12,b>15?b:15));
     }
-    g.Rect(760,0,1,SCREEN_HEIGHT,Color(30,26,36));
+    g.Rect(760,0,1,SCREEN_HEIGHT,BORDER_SUBTLE);
+    g.RoundedRect(784,22,465,648,24,BG_CARD);
     DrawNuvioLogo(g,72,220,1.65f);
     g.Text(166,226,55,"nuvio",TEXT_WHITE);
     g.Text(72,340,43,"Assista tudo, em",TEXT_WHITE,650);
@@ -486,6 +487,7 @@ static void DrawLoginScreen(NuvioGraphics &g, const NuvioState &state, bool onli
     g.Text(805,90,34,"Bem-vindo de volta",TEXT_WHITE,440);
     g.Text(805,151,20,"Entre para acessar sua biblioteca",TEXT_MUTED,440);
     g.Text(805,181,20,"e seu progresso.",TEXT_MUTED,440);
+    g.RoundedRect(801,282,428,80,19,FOCUS_BLUE);
     g.RoundedRect(805,286,420,72,16,TEXT_WHITE);
     DrawCentered(g,1015,306,26,"Entrar com QR Code",BG_DARK);
     g.Text(805,396,20,"Escaneie e aprove pelo celular.",TEXT_MUTED,440);
@@ -897,7 +899,7 @@ static void DrawLibraryScreen(NuvioGraphics &g, const NuvioState &state, bool on
     DrawUserBadge(g, state, online);
 
     g.Text(110, 40, 36, "My Library", TEXT_WHITE);
-    g.Text(110, 90, 18, "Your saved movies and series", TEXT_MUTED);
+    g.Text(110, 90, 18, "Downloads on this Xbox and cloud saved titles", TEXT_MUTED);
 
     if (g_catalog.railCount) {
         const int r = state.selectedRow < g_catalog.railCount ? state.selectedRow : 0;
@@ -912,7 +914,7 @@ static void DrawLibraryScreen(NuvioGraphics &g, const NuvioState &state, bool on
 static void DrawSettingsCategories(NuvioGraphics &g,const NuvioState &state) {
     g.Rect(0,0,SCREEN_WIDTH,SCREEN_HEIGHT,BG_DARK);
     // The 80px global navigation rail is drawn above this view.
-    g.Rect(80,0,218,720,Color(27,27,27));
+    g.Rect(80,0,218,720,BG_CARD);
     g.Text(96,127,23,"Configuracoes",TEXT_WHITE,198);
     g.Rect(80,199,218,1,Color(61,61,61));
 
@@ -952,12 +954,12 @@ static void DrawSettingsScreen(NuvioGraphics &g, const NuvioState &state, bool o
     g.Text(328,112,31,categories[cat],TEXT_WHITE);
     const int count=NuvioSettingsItemCount(cat);
     const float panelX=327,panelY=157,panelW=925,rowH=61;
-    g.RoundedRect(panelX,panelY,panelW,count*rowH+16,18,Color(27,27,27));
+    g.RoundedRect(panelX,panelY,panelW,count*rowH+16,18,BG_CARD);
     for(int r=0;r<count;++r) {
         const float y=panelY+8+r*rowH;
         const bool enabled=NuvioSettingsItemEnabled(cat,r);
         const bool focused=!state.sidebarFocused&&!state.settingsCategoriesFocused&&state.selectedRow==r;
-        if(focused)g.RoundedRect(panelX+8,y,panelW-16,rowH-1,10,Color(52,52,52));
+        if(focused)g.RoundedRect(panelX+8,y,panelW-16,rowH-1,12,BG_HOVER);
         if(focused&&enabled) {
             g.RoundedRect(panelX+8,y,panelW-16,2,1,TEXT_WHITE);
             g.RoundedRect(panelX+8,y+rowH-3,panelW-16,2,1,TEXT_WHITE);
@@ -972,7 +974,7 @@ static void DrawSettingsScreen(NuvioGraphics &g, const NuvioState &state, bool o
     g.Logo(740,435,26);
     g.Text(772,436,23,"NUVIO",TEXT_WHITE);
     g.Text(665,481,15,"Nuvio para Xbox 360",TEXT_DIM);
-    g.Text(655,506,14,"Xbox UI8.1 - 01.12.2026 | streams",TEXT_DIM);
+    g.Text(655,506,14,"Xbox UI8.2 - 01.12.2026 | streams",TEXT_DIM);
     DrawStatusLine(g,645);
     DrawControllerFooter(g,328,685,"A: Abrir    B: Voltar    Y: Conta");
 }
@@ -1149,6 +1151,249 @@ static StreamCompat SourceCompatibility(const char *row) {
     }
     return result;
 }
+// ---- Resolution tiers: 720p plays/downloads; eligible 1080p/4K downloads only ----
+static int g_sourceMap[240];           // visible row -> backend source index
+static unsigned char g_sourceDl[240];  // 0 unknown, 1 not downloaded, 2 downloaded
+static StreamTier SourceTier(const char *row) {
+    if(!row)return TIER_PLAY;
+    const char *label=row;
+    if(label[0]=='['&&label[3]==']'&&label[4]==' ')label+=5;
+    if(label[0]=='!'&&label[1]==' ')label+=2;
+    return ClassifyTier(label);
+}
+static const char *kDownloadDir="game:\\Downloads";
+// File key = info hash (+ "_<index>" when the magnet selects a file).
+static bool MagnetKey(const std::string &magnet,std::string &key) {
+    key.clear();
+    size_t p=magnet.find("btih:");
+    if(p==std::string::npos)return false;
+    p+=5;
+    while(p<magnet.size()&&std::isalnum((unsigned char)magnet[p])&&key.size()<64)
+        key+=(char)std::tolower((unsigned char)magnet[p++]);
+    if(key.size()!=32&&key.size()!=40)return false;
+    size_t so=magnet.find("&so=");
+    if(so!=std::string::npos) {
+        std::string idx;
+        for(so+=4;so<magnet.size()&&std::isdigit((unsigned char)magnet[so])&&idx.size()<5;++so)idx+=magnet[so];
+        if(idx.empty()||(so<magnet.size()&&magnet[so]!='&'))return false;
+        key+="_"+idx;
+    }
+    return true;
+}
+static bool DownloadMediaName(const std::string &name) {
+    size_t dot=name.rfind('.');
+    if(dot==std::string::npos)return false;
+    std::string e=name.substr(dot);
+    for(size_t i=0;i<e.size();++i)e[i]=(char)std::tolower((unsigned char)e[i]);
+    return e==".mp4"||e==".mkv"||e==".avi"||e==".mov"||e==".m4v"||e==".ts"||e==".wmv"||e==".webm"||e==".mpg"||e==".mpeg";
+}
+static std::string DownloadFolder(const std::string &key) {
+    // FATX components are limited to 42 characters. Keep the full hash/index.
+    return std::string(kDownloadDir)+"\\"+key.substr(0,8)+"\\"+key.substr(8);
+}
+static bool FindDownloaded(const std::string &key,std::string &path) {
+    if(key.size()>=32&&key.size()<=48) {
+        WIN32_FIND_DATAA d;
+        const std::string folder=DownloadFolder(key);
+        HANDLE h=FindFirstFileA((folder+"\\media.*").c_str(),&d);
+        if(h!=INVALID_HANDLE_VALUE) {
+            bool found=false;
+            do {if(!(d.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY)&&DownloadMediaName(d.cFileName)) {
+                path=folder+"\\"+d.cFileName;found=true;break;
+            }} while(FindNextFileA(h,&d));
+            FindClose(h);if(found)return true;
+        }
+    }
+    const std::string dir(kDownloadDir);
+    WIN32_FIND_DATAA fd;
+    HANDLE h=FindFirstFileA((dir+"\\"+key+".*").c_str(),&fd);
+    if(h==INVALID_HANDLE_VALUE)return false;
+    bool found=false;
+    do {
+        if(fd.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY)continue;
+        const std::string name(fd.cFileName);
+        if(!DownloadMediaName(name))continue;
+        path=dir+"\\"+name;found=true;break;
+    } while(FindNextFileA(h,&fd));
+    FindClose(h);
+    return found;
+}
+struct LocalDownload {std::string path,title;};
+static std::vector<LocalDownload> g_localDownloads;
+static bool g_localPlaying=false;
+static bool g_localLibraryDirty=false;
+static void ScanDownloads(const std::string &dir,int depth) {
+    WIN32_FIND_DATAA fd;
+    HANDLE h=FindFirstFileA((dir+"\\*").c_str(),&fd);
+    if(h==INVALID_HANDLE_VALUE)return;
+    do {
+        std::string name=fd.cFileName;
+        if(name=="."||name=="..")continue;
+        const std::string path=dir+"\\"+name;
+        if(fd.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY) {
+            if(depth<2)ScanDownloads(path,depth+1);
+        } else if(DownloadMediaName(name)&&g_localDownloads.size()<240) {
+            LocalDownload item;item.path=path;item.title=name;
+            HANDLE t=CreateFileA((dir+"\\title.txt").c_str(),GENERIC_READ,FILE_SHARE_READ,NULL,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,NULL);
+            if(t!=INVALID_HANDLE_VALUE){char buf[96];DWORD n=0;if(ReadFile(t,buf,95,&n,NULL)&&n){buf[n]=0;item.title=buf;}CloseHandle(t);}
+            g_localDownloads.push_back(item);
+        }
+    } while(g_localDownloads.size()<240&&FindNextFileA(h,&fd));
+    FindClose(h);
+}
+static std::string LocalDownloadRows() {
+    g_localDownloads.clear();ScanDownloads(kDownloadDir,0);
+    std::string out="#catalog\n";
+    for(size_t i=0;i<g_localDownloads.size();++i) {
+        if(i%20==0)out+="#row\tDownloads - This Xbox\n";
+        char prefix[64];std::sprintf(prefix,"local:%u\tmovie\t0\t",(unsigned)i);
+        std::string name=g_localDownloads[i].title;
+        for(size_t j=0;j<name.size();++j)if((unsigned char)name[j]<32)name[j]=' ';
+        out+=prefix+name.substr(0,71)+"\n";
+    }
+    return out;
+}
+static int DownloadFlag(int row) {
+    if(row<0||row>=240)return 1;
+    if(g_sourceDl[row])return g_sourceDl[row];
+    unsigned char flag=1;
+    NuvioPlaybackSource s;
+    if(NuvioNativePlaybackSource(g_sourceMap[row],&s)&&s.url.find("magnet:?")==0) {
+        std::string key,path;
+        if(MagnetKey(s.url,key)&&FindDownloaded(key,path))flag=2;
+    }
+    g_sourceDl[row]=flag;
+    return flag;
+}
+static void ResetDownloadFlags() {std::memset(g_sourceDl,0,sizeof(g_sourceDl));}
+
+// ---- Background torrent download to game:\Downloads (sequential, one at a time) ----
+static volatile LONG g_dlRunning=0, g_dlResult=0, g_dlAbort=0, g_dlPercent=0, g_dlMb=0, g_dlTotalMb=0;
+struct DownloadJob {std::string magnet,key,title;};
+static std::vector<DownloadJob> g_dlQueue;
+static HANDLE g_dlThread=NULL;
+static NuvioTorrent *g_dlTorrent=NULL;
+static CRITICAL_SECTION g_dlLock;
+static bool g_dlLockInit=false;
+static std::string g_dlMagnet,g_dlKey,g_dlTitle;
+static char g_dlMessage[200]="";
+static DWORD WINAPI DownloadThread(LPVOID) {
+    NuvioTorrent *t=new NuvioTorrent;
+    EnterCriticalSection(&g_dlLock);g_dlTorrent=t;LeaveCriticalSection(&g_dlLock);
+    std::string error,ext(".mp4");
+    bool ok=false;
+    if(g_dlAbort)error="Download cancelado.";
+    else if(t->Open(g_dlMagnet,error)) {
+        const __int64 total=t->Size();
+        InterlockedExchange(&g_dlTotalMb,(LONG)(total>>20));
+        if(total<=0||total>static_cast<__int64>(0xffffffffUL)) error="Arquivo excede o limite de 4 GiB do FATX.";
+        else {
+        CreateDirectoryA(kDownloadDir,NULL);
+        const std::string &name=t->Filename();
+        const size_t dot=name.rfind('.');
+        if(dot!=std::string::npos&&name.size()-dot>=3&&name.size()-dot<=6) {
+            std::string e;
+            for(size_t i=dot;i<name.size();++i)
+                if(i==dot||std::isalnum((unsigned char)name[i]))e+=(char)std::tolower((unsigned char)name[i]);
+            if(e.size()>=3)ext=e;
+        }
+        if(!DownloadMediaName("media"+ext))ext=".mp4";
+        CreateDirectoryA((std::string(kDownloadDir)+"\\"+g_dlKey.substr(0,8)).c_str(),NULL);
+        const std::string folder=DownloadFolder(g_dlKey);
+        CreateDirectoryA(folder.c_str(),NULL);
+        const std::string part=folder+"\\media.part";
+        HANDLE file=CreateFileA(part.c_str(),GENERIC_WRITE,0,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);
+        if(file==INVALID_HANDLE_VALUE)error="Nao foi possivel criar o arquivo em game:\\Downloads.";
+        else {
+            std::vector<unsigned char> buf(65536);
+            __int64 done=0;ok=true;
+            while(done<total) {
+                if(g_dlAbort){ok=false;error="Download cancelado.";break;}
+                const int n=t->Read(&buf[0],(int)buf.size());
+                if(n<=0){ok=false;error=t->Error().empty()?"Download interrompido (peers indisponiveis).":t->Error();break;}
+                DWORD wrote=0;
+                if(!WriteFile(file,&buf[0],(DWORD)n,&wrote,NULL)||(int)wrote!=n){ok=false;error="Falha ao gravar no disco (sem espaco?).";break;}
+                done+=n;
+                InterlockedExchange(&g_dlPercent,(LONG)(done*100/total));
+                InterlockedExchange(&g_dlMb,(LONG)(done>>20));
+            }
+            CloseHandle(file);
+            if(ok) {
+                const std::string fin=folder+"\\media"+ext;
+                if(!MoveFileA(part.c_str(),fin.c_str())){ok=false;error="Nao foi possivel finalizar o arquivo baixado.";}
+                else {
+                    HANDLE title=CreateFileA((folder+"\\title.txt").c_str(),GENERIC_WRITE,0,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);
+                    if(title!=INVALID_HANDLE_VALUE){DWORD written=0;WriteFile(title,g_dlTitle.data(),(DWORD)g_dlTitle.size(),&written,NULL);CloseHandle(title);}
+                }
+            }
+            if(!ok)DeleteFileA(part.c_str());
+        }
+        }
+    }
+    EnterCriticalSection(&g_dlLock);g_dlTorrent=NULL;LeaveCriticalSection(&g_dlLock);
+    delete t;
+    _snprintf(g_dlMessage,sizeof(g_dlMessage),"%s",error.c_str());
+    g_dlMessage[sizeof(g_dlMessage)-1]=0;
+    InterlockedExchange(&g_dlResult,ok?1:(g_dlAbort?3:2));
+    InterlockedExchange(&g_dlRunning,0);
+    return 0;
+}
+static bool StartDownload(const std::string &magnet,const std::string &key,const std::string &title) {
+    if(g_dlRunning)return false;
+    if(!g_dlLockInit){InitializeCriticalSection(&g_dlLock);g_dlLockInit=true;}
+    if(g_dlThread){CloseHandle(g_dlThread);g_dlThread=NULL;}
+    g_dlMagnet=magnet;g_dlKey=key;g_dlTitle=title.substr(0,90);
+    g_dlMessage[0]=0;
+    InterlockedExchange(&g_dlPercent,0);InterlockedExchange(&g_dlMb,0);InterlockedExchange(&g_dlTotalMb,0);
+    InterlockedExchange(&g_dlAbort,0);InterlockedExchange(&g_dlResult,0);
+    InterlockedExchange(&g_dlRunning,1);
+    g_dlThread=CreateThread(NULL,256*1024,DownloadThread,NULL,0,NULL);
+    if(!g_dlThread){InterlockedExchange(&g_dlRunning,0);return false;}
+    return true;
+}
+static void CancelDownload() {
+    if(!g_dlRunning||!g_dlLockInit)return;
+    InterlockedExchange(&g_dlAbort,1);
+    EnterCriticalSection(&g_dlLock);
+    if(g_dlTorrent)g_dlTorrent->Abort();
+    LeaveCriticalSection(&g_dlLock);
+}
+static void PollDownloadResult() {
+    if(g_dlRunning||!g_dlResult)return;
+    const LONG r=g_dlResult;
+    InterlockedExchange(&g_dlResult,0);
+    ResetDownloadFlags();
+    if(r==1){g_localLibraryDirty=true;SetStatus("Download concluido. Disponivel em My Library.");}
+    else if(r==3)SetStatus("Download cancelado.");
+    else SetStatus(g_dlMessage[0]?g_dlMessage:"Falha no download.");
+}
+// Queue an authorized magnet without opening the player.
+static bool DownloadPress(NuvioPlaybackSource &source,const NuvioState &app,StreamTier tier) {
+    std::string title=source.name;
+    if(app.selectedCatalogIndex>=0&&app.selectedCatalogIndex<g_catalog.count)title=g_catalog.items[app.selectedCatalogIndex].title;
+    if(tier==TIER_DOWNLOAD)title="[1080p/4K] "+title;
+    std::string key,path;
+    if(source.url.find("magnet:?")!=0){SetStatus("Download disponivel apenas para fontes torrent.");return false;}
+    if(!MagnetKey(source.url,key)){SetStatus("Magnet invalido.");return false;}
+    if(FindDownloaded(key,path)){SetStatus("Arquivo ja baixado em Downloads.");return false;}
+    if(!g_p2pEnabled){SetStatus("Ative P2P nas configuracoes.");return false;}
+    if(g_dlRunning||!g_dlQueue.empty()) {
+        if(g_dlRunning&&g_dlKey==key){SetStatus("Download ja ativo.");return false;}
+        for(size_t i=0;i<g_dlQueue.size();++i)
+            if(g_dlQueue[i].key==key){SetStatus("Download ja na fila.");return false;}
+        if(g_dlQueue.size()>=8){SetStatus("Fila cheia (8 downloads).");return false;}
+        DownloadJob job;job.magnet=source.url;job.key=key;job.title=title;
+        g_dlQueue.push_back(job);SetStatus("Adicionado a fila de downloads.");
+    } else if(StartDownload(source.url,key,title))SetStatus("Download iniciado.");
+    else SetStatus("Nao foi possivel iniciar o download.");
+    return false;
+}
+static void PumpDownloads() {
+    PollDownloadResult();
+    if(g_dlRunning||g_dlQueue.empty()||!g_p2pEnabled||g_logoutPending)return;
+    DownloadJob job=g_dlQueue.front();g_dlQueue.erase(g_dlQueue.begin());
+    if(!StartDownload(job.magnet,job.key,job.title))SetStatus("Falha ao iniciar download da fila.");
+}
 static bool PlaybackFormatError(const std::string &reason) {
     return reason.find("Codec")!=std::string::npos||reason.find("codec")!=std::string::npos||
         reason.find("Container")!=std::string::npos||reason.find("container")!=std::string::npos||
@@ -1218,12 +1463,26 @@ static void DrawSourcesScreen(NuvioGraphics &g) {
             std::sprintf(warning,"Nao suportado no Xbox 360: %s",compat.reason);
             g.Text(200,158+n*72,14,warning,Color(175,130,97),850);
         }
+        if(!g_episodePicker&&!unsupported&&SourceTier(g_sourceRows[i])==TIER_DOWNLOAD) {
+            const bool have=DownloadFlag(i)==2;
+            g.Text(200,158+n*72,14,have?"BAIXADO - requer conversao para 720p":
+                "1080p / 4K - somente download (A ou Y)",
+                have?Color(120,200,120):Color(110,170,230),850);
+        }
+    }
+    if(!g_episodePicker&&g_dlRunning) {
+        char progress[200];
+        std::sprintf(progress,"Download: %d%% | %d / %d MB | Fila: %d | %.65s",
+            (int)g_dlPercent,(int)g_dlMb,(int)g_dlTotalMb,(int)g_dlQueue.size(),g_dlTitle.c_str());
+        g.RoundedRect(110,552,1050,7,3,BG_CARD);
+        if(g_dlPercent>0)g.RoundedRect(110,552,1050.0f*g_dlPercent/100.0f,7,3,ACCENT_GREEN);
+        g.Text(110,560,17,progress,Color(110,170,230),1050);
     }
     g.Text(110,590,17,"Idioma informado pelo addon; -- = idioma nao identificado.",TEXT_MUTED);
     if (!g_episodePicker) g.Text(110,620,17,
-        "Links apagados: formato incompativel. Prefira H.264/AVC ate 720p.",TEXT_MUTED);
+        "720p: assistir/baixar | 1080p/4K: baixar | HEVC/x265/10-bit ocultos",TEXT_MUTED);
     DrawStatusLine(g,650);
-    DrawControllerFooter(g,110,681,"Up/Down: Escolher   A: Abrir   X: Atualizar   B: Voltar");
+    DrawControllerFooter(g,110,681,"A: Abrir/Baixar  Y: Baixar/Fila  LB: Cancelar  X: Atualizar  B: Voltar");
 }
 
 // Vertical fade built from thin strips (the 2D renderer has no gradient primitive).
@@ -1383,16 +1642,28 @@ static void FinishArtwork(NuvioGraphics &gui,const NuvioState &app) {
         if(app.screen!=NUVIO_SCREEN_SOURCES){NuvioHttpFree(&g_artReply);return;}
         if(g_artOk) {
             g_sourceCount=g_sourceCursor=0;
+            ResetDownloadFlags();
+            int rawIndex=0,hiddenCount=0;
             char *line=std::strtok((char*)g_artReply.bytes,"\n");
             while(line&&g_sourceCount<240) {
-                if(line[0]!='#')CopyField(g_sourceRows[g_sourceCount++],160,line);
+                if(line[0]!='#') {
+                    const int backendIndex=rawIndex++;
+                    // 2K/4K/8K sources are hidden from the list (episodes are never filtered).
+                    if(g_artKind==5&&SourceTier(line)==TIER_HIDDEN)++hiddenCount;
+                    else {
+                        g_sourceMap[g_sourceCount]=backendIndex;
+                        CopyField(g_sourceRows[g_sourceCount++],160,line);
+                    }
+                }
                 line=std::strtok(NULL,"\n");
             }
-            // Start on the first link the Xbox can play (the list keeps its backend order).
+            // Start on the first link that plays now (720p/unknown); fall back to the first one listed.
             if(g_artKind==5)
                 for(int k=0;k<g_sourceCount;++k)
-                    if(SourceCompatibility(g_sourceRows[k]).support!=STREAM_UNSUPPORTED){g_sourceCursor=k;break;}
-            SetStatus(g_sourceCount?"":"Nenhuma fonte retornada pelos addons habilitados.");
+                    if(SourceCompatibility(g_sourceRows[k]).support!=STREAM_UNSUPPORTED&&
+                       SourceTier(g_sourceRows[k])==TIER_PLAY){g_sourceCursor=k;break;}
+            SetStatus(g_sourceCount?"":hiddenCount?"Somente fontes incompativeis encontradas (HEVC, 10-bit ou outros).":
+                "Nenhuma fonte retornada pelos addons habilitados.");
         } else SetStatus(NuvioNativeLastError());
     } else if(g_artKind==7||g_artKind==8) {
         if(g_artOk) {
@@ -1421,7 +1692,7 @@ static void ScheduleArtwork(NuvioGraphics &gui,const NuvioState &app,const Nuvio
         g_previewFocusIndex=focused;g_previewFocusAt=GetTickCount();g_previewIndex=-1;
         std::memset(&g_preview,0,sizeof(g_preview));gui.ClearBackdrop();
     }
-    if(focused>=0&&focused<catalog.count&&GetTickCount()-g_previewFocusAt>250&&
+    if(focused>=0&&focused<catalog.count&&GetTickCount()-g_previewFocusAt>1000&&
         g_previewIndex!=focused&&ArtworkRetry(2,focused)) {
         std::sprintf(path,"/preview/%s.tsv",catalog.items[focused].imdbId);BeginRenderRequest(2,focused,path,4096);return;
     }
@@ -1437,7 +1708,7 @@ static void ScheduleArtwork(NuvioGraphics &gui,const NuvioState &app,const Nuvio
             if(ix>=0)visible[n++]=ix;
         }
     }
-    for(int i=0;i<n;++i)if(!gui.HasPoster(visible[i])&&ArtworkRetry(1,visible[i])) {
+    for(int i=0;i<n;++i)if(std::strncmp(catalog.items[visible[i]].imdbId,"local:",6)!=0&&!gui.HasPoster(visible[i])&&ArtworkRetry(1,visible[i])) {
         int ix=visible[i];std::sprintf(path,"/poster/%s.rgba",catalog.items[ix].imdbId);
         BeginRenderRequest(1,ix,path,300000);return;
     }
@@ -1463,7 +1734,7 @@ static DWORD WINAPI CatalogWorker(void *) {
     char path[600];
     if (g_requestMode == 1) std::sprintf(path, "/search.tsv?q=%s", g_requestQuery);
     else if (g_requestMode == 2) std::strcpy(path, "/library/catalog.tsv");
-    else std::sprintf(path, "/catalog.tsv?skip=%d", g_requestPage * 100);
+    else std::sprintf(path, "/catalog.tsv?skip=%d%s", g_requestPage * 100,g_refreshCloud?"&refresh=1":"");
     g_catalogOk = NuvioHttpGet("native", 0, path, 250000, &g_catalogReply);
     return 0;
 }
@@ -1497,8 +1768,16 @@ static bool FinishCatalog(NuvioGraphics &gui, NuvioState &app, bool &online) {
         (g_requestMode==2&&app.screen==NUVIO_SCREEN_LIBRARY)||
         (g_requestMode==0&&(app.screen==NUVIO_SCREEN_HOME||app.screen==NUVIO_SCREEN_DISCOVER));
     if(g_catalogPending||!target) {NuvioHttpFree(&g_catalogReply);return true;}
-    bool ok = g_catalogOk && NuvioCatalogLoadText(&g_catalog,
-        (const char*)g_catalogReply.bytes, g_catalogReply.length);
+    bool ok=false;
+    if(g_requestMode==2) {
+        std::string rows=LocalDownloadRows();
+        if(g_catalogOk&&g_catalogReply.bytes) {
+            std::string cloud((const char*)g_catalogReply.bytes,g_catalogReply.length);
+            size_t newline=cloud.find('\n');if(newline!=std::string::npos)rows+=cloud.substr(newline+1);
+        }
+        ok=NuvioCatalogLoadText(&g_catalog,rows.c_str(),(int)rows.size());
+    } else ok=g_catalogOk&&NuvioCatalogLoadText(&g_catalog,
+        (const char*)g_catalogReply.bytes,g_catalogReply.length);
     NuvioHttpFree(&g_catalogReply);
     if (ok) {
         gui.ClearPosters(); gui.ClearBackdrop();
@@ -1545,7 +1824,7 @@ static void OpenErrorLog() {
         if(!probe)continue;
         std::fclose(probe);
         Log::Open(kLogPaths[i]);
-        Log::Write("NUVIO Xbox UI8.1 - 01.12.2026 | log: %s",kLogPaths[i]);
+        Log::Write("NUVIO Xbox UI8.2 - 01.12.2026 | log: %s",kLogPaths[i]);
         // Extra copies so the log can be pulled with a pen drive or from the hard disk.
         static const char *const kMirrors[]={"usb0:\\errores.txt","usb:\\errores.txt","hdd:\\errores.txt","hdd1:\\errores.txt","e:\\errores.txt"};
         for(int m=0;m<5;++m)
@@ -1639,6 +1918,7 @@ int main() {
         }
 
         FinishArtwork(gui,app);
+        if(!g_player&&!g_logoutPending&&app.screen!=NUVIO_SCREEN_LOGIN&&app.screen!=NUVIO_SCREEN_QR_LOGIN)PumpDownloads();
         if(FinishCatalog(gui,app,online))posterPasses=0;
         // The backend has shared session state. Drain its current worker before
         // clearing authentication, and prevent any new artwork/catalog request.
@@ -1663,6 +1943,9 @@ int main() {
                 DrawScreen(gui,app,g_catalog,online);
                 BeginQrSignIn(bridgeIp,networkReady,app);
             } else SetStatus(g_account.error[0]?g_account.error:"Nao foi possivel sair. Tente novamente.");
+        }
+        if(g_localLibraryDirty&&app.screen==NUVIO_SCREEN_LIBRARY&&!g_artThread&&!g_catalogLoading) {
+            g_localLibraryDirty=false;ReloadCatalog(gui,bridgeIp,0,2);
         }
         StartPendingCatalog();
         if(g_artThread||g_catalogLoading) {
@@ -1716,6 +1999,7 @@ int main() {
             if(!g_logoutPending) {
                 if(bB)NuvioBack(&app);
                 else if(bA||bStart) {
+                    g_dlQueue.clear();CancelDownload();
                     g_logoutPending=true;
                     g_catalogPending=false;
                     g_catalogLoading=g_catalogThread!=NULL;
@@ -1727,7 +2011,7 @@ int main() {
             if(pressed)g_playerInputAt=GetTickCount();
 
             if(!g_player) { // never dereference a released player
-                g_playingTorrent=false;g_playerReadyAt=0;app.screen=NUVIO_SCREEN_SOURCES;
+                g_playingTorrent=false;g_playerReadyAt=0;app.screen=g_localPlaying?NUVIO_SCREEN_LIBRARY:NUVIO_SCREEN_SOURCES;g_localPlaying=false;
                 break;
             }
             if(g_player->Failed()) {
@@ -1736,14 +2020,16 @@ int main() {
                     if(PlaybackFormatError(g_player->Error()))MarkSourceUnsupported();
                     SetStatus(g_player->Error().c_str());
                     delete g_player;g_player=NULL;g_playingTorrent=false;
-                    g_playerReadyAt=0;app.screen=NUVIO_SCREEN_SOURCES;
+                    g_playerReadyAt=0;app.screen=g_localPlaying?NUVIO_SCREEN_LIBRARY:NUVIO_SCREEN_SOURCES;g_localPlaying=false;
                 }
                 break;
             }
             if(bA||bStart)g_player->TogglePause();
-            if(bLeft)g_player->SeekRelative(-10);
-            if(bRight)g_player->SeekRelative(10);
-            if(bB) {delete g_player;g_player=NULL;g_playingTorrent=false;g_playerReadyAt=0;app.screen=NUVIO_SCREEN_SOURCES;}
+            if(!g_player->IsBuffering()) {
+                if(bLeft)g_player->SeekRelative(-10);
+                if(bRight)g_player->SeekRelative(10);
+            }
+            if(bB) {delete g_player;g_player=NULL;g_playingTorrent=false;g_playerReadyAt=0;app.screen=g_localPlaying?NUVIO_SCREEN_LIBRARY:NUVIO_SCREEN_SOURCES;g_localPlaying=false;}
             break;
 
         case NUVIO_SCREEN_P2P_SETTINGS:
@@ -1802,7 +2088,7 @@ int main() {
                     NuvioCatalogClear(&g_catalog);
                     gui.ClearPosters(); gui.ClearBackdrop();
                     online = false;
-                    ReloadCatalog(gui, bridgeIp, 0, 0, "", true);
+                    ReloadCatalog(gui, bridgeIp, 0, 0, "", false);
                     currentCatalogPage = 0; posterPasses = 0;
                 }
             }
@@ -1904,6 +2190,12 @@ int main() {
         }
 
         case NUVIO_SCREEN_SOURCES: {
+            if(!g_episodePicker&&(pressed&XINPUT_GAMEPAD_LEFT_SHOULDER)&&g_dlRunning){CancelDownload();SetStatus("Cancelando download ativo...");}
+            if(bY&&!g_episodePicker&&g_sourceCount&&!g_sourceError[0]) {
+                NuvioPlaybackSource source;
+                if(SourceTier(g_sourceRows[g_sourceCursor])!=TIER_HIDDEN&&NuvioNativePlaybackSource(g_sourceMap[g_sourceCursor],&source))DownloadPress(source,app,SourceTier(g_sourceRows[g_sourceCursor]));
+                else SetStatus("Fonte indisponivel para download.");
+            }
             if(g_sourceError[0]) {
                 if(bA||bB)g_sourceError[0]=0;
                 break; // Dismiss the warning without starting playback or leaving the list.
@@ -1925,18 +2217,29 @@ int main() {
                 } else {
                     NuvioPlaybackSource source;
                     const StreamCompat compat=SourceCompatibility(g_sourceRows[g_sourceCursor]);
-                    if(!NuvioNativePlaybackSource(g_sourceCursor,&source)) {
+                    const StreamTier tier=SourceTier(g_sourceRows[g_sourceCursor]);
+                    if(!NuvioNativePlaybackSource(g_sourceMap[g_sourceCursor],&source)) {
                         Log::Write("Playback source rejected: %s",NuvioNativeLastError());
                         SetStatus(NuvioNativeLastError());
                         if(compat.support==STREAM_UNSUPPORTED)
                             CopyField(g_sourceError,sizeof(g_sourceError),NuvioNativeLastError());
+                    }
+                    // Higher resolution: save only; never open directly.
+                    else if(tier==TIER_DOWNLOAD) {
+                        DownloadPress(source,app,tier);
                     }
                     else if(compat.support==STREAM_UNSUPPORTED&&source.prepareBody.empty()) {
                         std::sprintf(g_sourceError,"%s (%s)",UnsupportedMessage(),compat.reason);
                     }
                     else if(source.url.find("magnet:?")==0&&!g_p2pEnabled)
                         SetStatus("Ative Streaming P2P em Configuracoes para abrir torrents.");
+                    else if(g_dlRunning)
+                        SetStatus("Download em andamento: aguarde ou aperte LB para cancelar antes de assistir.");
                     else {
+                        std::string key,path;
+                        if(source.url.find("magnet:?")==0&&MagnetKey(source.url,key)&&FindDownloaded(key,path)){
+                            source.url=path;source.prepareBody.clear();source.headers.clear();
+                        }
                         if(!g_player) {g_player=new FFPlayer;if(!g_player->Startup(device)){delete g_player;g_player=NULL;}}
                         if(!g_player)SetStatus("Falha ao iniciar decoder ou audio.");
                         else {
@@ -1946,7 +2249,8 @@ int main() {
                             g_playingTorrent=source.url.find("magnet:?")==0;
                             g_playerTitle=source.name.substr(0,90);
                             Log::Write("Open source: kind=%s converter=%d extraHeaders=%d",
-                                g_playingTorrent?"magnet":source.url.find("https://")==0?"https":"http",
+                                g_playingTorrent?"magnet":source.url.find("https://")==0?"https":
+                                source.url.find("://")==std::string::npos?"local-file":"http",
                                 source.prepareBody.empty()?0:1,source.headers.empty()?0:1);
                             g_player->Open(urls,labels,source.headers,0,0,0,source.prepareBody);
                             app.screen=NUVIO_SCREEN_PLAYER;g_playerInputAt=GetTickCount();g_playerReadyAt=0;
@@ -2001,6 +2305,27 @@ int main() {
                 while(app.selectedColumn>0&&DiscoverItem(app,g_catalog,app.selectedRow*5+app.selectedColumn)<0)--app.selectedColumn;
             }
             if (bB) NuvioBack(&app);
+            if(bA&&app.screen==NUVIO_SCREEN_LIBRARY&&!app.sidebarFocused) {
+                int ix=NuvioCatalogIndexForRow(&g_catalog,app.selectedRow,app.selectedColumn);
+                if(ix>=0&&ix<g_catalog.count&&!std::strncmp(g_catalog.items[ix].imdbId,"local:",6)) {
+                    int n=std::atoi(g_catalog.items[ix].imdbId+6);
+                    if(n>=0&&n<(int)g_localDownloads.size()) {
+                        if(g_dlRunning){SetStatus("Cancel the active download before playback.");break;}
+                        const LocalDownload &d=g_localDownloads[n];
+                        if(ClassifyTier(d.title)==TIER_DOWNLOAD||ClassifyTier(d.title)==TIER_HIDDEN){SetStatus("Convert this file to compatible H.264 720p first.");break;}
+                        if(!g_player){g_player=new FFPlayer;if(!g_player->Startup(device)){delete g_player;g_player=NULL;}}
+                        if(g_player) {
+                            std::vector<std::string> urls;urls.push_back(d.path);
+                            std::vector<std::wstring> labels;labels.push_back(L"Local download");
+                            g_playerTitle=d.title;g_playingTorrent=false;g_localPlaying=true;
+                            gui.ClearPosters();gui.ClearBackdrop();gui.ClearAvatars();
+                            g_player->Open(urls,labels,"",0,0,0,"");
+                            app.screen=NUVIO_SCREEN_PLAYER;g_playerInputAt=GetTickCount();g_playerReadyAt=0;
+                        } else SetStatus("Could not start local player.");
+                    }
+                    break;
+                }
+            }
             if (bA) NuvioSelect(&app,
                 (app.screen == NUVIO_SCREEN_HOME || app.screen == NUVIO_SCREEN_DISCOVER)
                 ? FocusedMovieIndex(app, g_catalog)
@@ -2068,9 +2393,10 @@ int main() {
             }
 
             if (app.screen == NUVIO_SCREEN_SEARCH) NuvioKeyboardBegin(&app, NUVIO_KEYBOARD_SEARCH, app.searchQuery);
-            if (app.screen == NUVIO_SCREEN_LIBRARY && lastScreen != NUVIO_SCREEN_DETAILS && networkReady) {
+            if (app.screen == NUVIO_SCREEN_LIBRARY && lastScreen != NUVIO_SCREEN_DETAILS) {
                 NuvioCatalogClear(&g_catalog); gui.ClearPosters(); gui.ClearBackdrop();
-                ReloadCatalog(gui, bridgeIp, 0, 2);
+                std::string local=LocalDownloadRows();NuvioCatalogLoadText(&g_catalog,local.c_str(),(int)local.size());
+                if(networkReady)ReloadCatalog(gui, bridgeIp, 0, 2);
             }
             if ((app.screen == NUVIO_SCREEN_HOME || app.screen == NUVIO_SCREEN_DISCOVER) &&
                 lastScreen != NUVIO_SCREEN_DETAILS && lastScreen != NUVIO_SCREEN_HOME &&

@@ -44,3 +44,7 @@ __pycache__/
 /_backup_*/
 *.bak_*
 /_patch_*.ps1
+
+# Runtime-only public cache and local downloads
+NuvioCache/
+Downloads/

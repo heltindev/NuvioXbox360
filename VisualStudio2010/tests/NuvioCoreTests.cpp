@@ -29,18 +29,28 @@ int main(int argc, char **argv)
     // Title hints are only advisory; the native decoder still inspects the stream.
     assert(ClassifyStream("Filme 720p H.264 AVC").support == STREAM_OK);
     assert(ClassifyStream("Filme XviD SD").support == STREAM_OK);
-    assert(ClassifyStream("Filme 720p x265").support == STREAM_UNSUPPORTED);
-    assert(ClassifyStream("Filme 1080p x264").support == STREAM_UNSUPPORTED);
-    assert(ClassifyStream("Filme 4K HDR10 HEVC").support == STREAM_UNSUPPORTED);
-    assert(ClassifyStream("Filme AV1 720p").support == STREAM_UNSUPPORTED);
-    assert(ClassifyStream("Filme Hi10P 720p").support == STREAM_UNSUPPORTED);
-    assert(ClassifyStream("Filme 1440p").support == STREAM_UNSUPPORTED);
-    assert(ClassifyStream("Filme Widevine DRM").support == STREAM_UNSUPPORTED);
-    assert(ClassifyStream("Filme VP9").support == STREAM_UNSUPPORTED);
+    assert(ClassifyStream("Filme 720p x265").support == (NUVIO_ALLOW_ALL_STREAMS ? STREAM_UNKNOWN : STREAM_UNSUPPORTED));
+    assert(ClassifyStream("Filme 1080p x264").support == (NUVIO_ALLOW_ALL_STREAMS ? STREAM_UNKNOWN : STREAM_UNSUPPORTED));
+    assert(ClassifyStream("Filme 4K HDR10 HEVC").support == (NUVIO_ALLOW_ALL_STREAMS ? STREAM_UNKNOWN : STREAM_UNSUPPORTED));
+    assert(ClassifyStream("Filme AV1 720p").support == (NUVIO_ALLOW_ALL_STREAMS ? STREAM_UNKNOWN : STREAM_UNSUPPORTED));
+    assert(ClassifyStream("Filme Hi10P 720p").support == (NUVIO_ALLOW_ALL_STREAMS ? STREAM_UNKNOWN : STREAM_UNSUPPORTED));
+    assert(ClassifyStream("Filme 1440p").support == (NUVIO_ALLOW_ALL_STREAMS ? STREAM_UNKNOWN : STREAM_UNSUPPORTED));
+    assert(ClassifyStream("Filme Widevine DRM").support == (NUVIO_ALLOW_ALL_STREAMS ? STREAM_UNKNOWN : STREAM_UNSUPPORTED));
+    assert(ClassifyStream("Filme VP9").support == (NUVIO_ALLOW_ALL_STREAMS ? STREAM_UNKNOWN : STREAM_UNSUPPORTED));
     assert(ClassifyStream("Filme TeleCine").support == STREAM_UNKNOWN);
     assert(ClassifyStream("Filme hdrip h264").support == STREAM_OK);
     assert(ClassifyStream("Filme av1scene h264").support == STREAM_OK);
-    assert(ClassifyStream("Filme H.264 1080p").support == STREAM_UNSUPPORTED);
+    assert(ClassifyStream("Filme H.264 1080p").support == (NUVIO_ALLOW_ALL_STREAMS ? STREAM_UNKNOWN : STREAM_UNSUPPORTED));
+    assert(ClassifyTier("720p x264")==TIER_PLAY);
+    assert(ClassifyTier("1080p x264")==TIER_DOWNLOAD);
+    assert(ClassifyTier("4K H.264")==TIER_DOWNLOAD);
+    assert(ClassifyTier("2160p HEVC")==TIER_HIDDEN);
+    assert(ClassifyTier("720p 10-bit")==TIER_HIDDEN);
+    assert(ClassifyTier("1080p AV1")==TIER_HIDDEN);
+    assert(ClassifyTier("4K HDR10")==TIER_HIDDEN);
+    assert(ClassifyTier("720p x265")==TIER_HIDDEN);
+    assert(ClassifyTier("3840x2160 AVC")==TIER_DOWNLOAD);
+    assert(ClassifyTier("1440p")==TIER_HIDDEN);
     assert(std::strlen(UnsupportedMessage())>10);
 
     assert(NuvioStickDirections(0,0)==0);

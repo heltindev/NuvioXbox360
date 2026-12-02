@@ -73,7 +73,7 @@ inline StreamCompat ClassifyStream(const std::string &title) {
        HasToken(t,"main10"))
         return Block("Video 10-bit");
     if(HasToken(t,"2160p")||HasToken(t,"2160")||HasToken(t,"4k")||
-       HasToken(t,"uhd")||HasToken(t,"4320p")||HasToken(t,"8k")||
+       HasToken(t,"uhd")||HasToken(t,"3840x2160")||HasToken(t,"4320p")||HasToken(t,"8k")||
        HasToken(t,"1440p")||HasToken(t,"1080p")||HasToken(t,"1080i")||
        HasToken(t,"1080")||HasToken(t,"fhd")||HasToken(t,"1920x1080")||
        HasToken(t,"2560x1440"))
@@ -86,6 +86,32 @@ inline StreamCompat ClassifyStream(const std::string &title) {
        HasToken(t,"mpeg-2")||HasToken(t,"wmv"))
         return Make(STREAM_OK,"");
     return Make(STREAM_UNKNOWN,"");
+}
+// Resolution tier used by the source list:
+//   TIER_PLAY     720p or below / unknown resolution: opens and plays now.
+//   TIER_DOWNLOAD 1080p / eligible 4K: download only.
+//   TIER_HIDDEN   incompatible codecs / other high resolutions.
+enum StreamTier { TIER_PLAY = 0, TIER_DOWNLOAD, TIER_HIDDEN };
+inline StreamTier ClassifyTier(const std::string &title) {
+    using namespace StreamCompatImpl;
+    const std::string t=Lower(title);
+    // Codecs the Xbox 360 decoder cannot handle (no HEVC; software H.264 is 8-bit only).
+    if(HasToken(t,"hevc")||HasToken(t,"h265")||HasToken(t,"h.265")||HasToken(t,"h 265")||
+       HasToken(t,"x265")||HasToken(t,"10bit")||HasToken(t,"10-bit")||HasToken(t,"10 bit")||
+       HasToken(t,"10bits")||HasToken(t,"hi10p")||HasToken(t,"hi10")||HasToken(t,"main10")||
+       HasToken(t,"av1")||HasToken(t,"av01")||HasToken(t,"vp9")||HasToken(t,"hdr")||
+       HasToken(t,"hdr10")||HasToken(t,"dolby vision")||HasToken(t,"dovi")||HasToken(t,"drm")||
+       HasToken(t,"widevine")||HasToken(t,"playready"))
+        return TIER_HIDDEN;
+    if(HasToken(t,"2160p")||HasToken(t,"2160")||HasToken(t,"4k")||HasToken(t,"uhd")||HasToken(t,"3840x2160"))
+        return TIER_DOWNLOAD;
+    if(HasToken(t,"4320p")||HasToken(t,"4320")||HasToken(t,"8k")||HasToken(t,"1440p")||
+       HasToken(t,"1440")||HasToken(t,"2k")||HasToken(t,"2560x1440"))
+        return TIER_HIDDEN;
+    if(HasToken(t,"1080p")||HasToken(t,"1080i")||HasToken(t,"1080")||HasToken(t,"fhd")||
+       HasToken(t,"1920x1080"))
+        return TIER_DOWNLOAD;
+    return TIER_PLAY;
 }
 inline const char *UnsupportedMessage() {
     return "Formato nao suportado no Xbox 360; escolha video 720p compativel.";

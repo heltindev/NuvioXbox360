@@ -55,6 +55,9 @@
       <AdditionalLibraryDirectories>$(ProjectDir)ThirdParty\x360-homebrew-libs\build\Release\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>video.lib;guard.lib;xaudio2.lib;xmcore.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libavformat\Xbox 360\Release\libavformat.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libavcodec\Xbox 360\Release\libavcodec.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libswscale\Xbox 360\Release\libswscale.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libavutil\Xbox 360\Release\libavutil.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\external\zlib\Xbox 360\Release\zlib.lib;https.lib;mbedtls.lib;log.lib;xapilibd.lib;d3d9d.lib;d3dx9d.lib;xgraphics.lib;xnet.lib;xboxkrnl.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
+    <ImageXex>
+      <ConfigurationFile>$(ProjectDir)xex.xml</ConfigurationFile>
+    </ImageXex>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Xbox 360'">
     <ClCompile>
@@ -69,6 +72,9 @@
       <AdditionalLibraryDirectories>$(ProjectDir)ThirdParty\x360-homebrew-libs\build\Release\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>video.lib;guard.lib;xaudio2.lib;xmcore.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libavformat\Xbox 360\Release\libavformat.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libavcodec\Xbox 360\Release\libavcodec.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libswscale\Xbox 360\Release\libswscale.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libavutil\Xbox 360\Release\libavutil.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\external\zlib\Xbox 360\Release\zlib.lib;https.lib;mbedtls.lib;log.lib;xapilib.lib;d3d9.lib;d3dx9.lib;xgraphics.lib;xnet.lib;xboxkrnl.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
+    <ImageXex>
+      <ConfigurationFile>$(ProjectDir)xex.xml</ConfigurationFile>
+    </ImageXex>
   </ItemDefinitionGroup>
   <!-- Always rebuild the native HTTPS transport when its source changes. -->
   <ItemGroup>
@@ -107,7 +113,8 @@
     <Exec Command="python &quot;$(ProjectDir)..\tools\audit_xenon_vmx.py&quot; &quot;$(OutDir)$(TargetName).exe&quot; --report &quot;$(ProjectDir)obj\xenon-app-opcodes.json&quot;" />
     <MakeDir Directories="$(ProjectDir)Release" />
     <Copy SourceFiles="$(OutDir)$(TargetName).xex" DestinationFiles="$(ProjectDir)Release\$(TargetName).xex" />
-    <Message Importance="high" Text="Xbox UI8.1 ready: $(ProjectDir)Release\$(TargetName).xex" />
+    <Copy SourceFiles="$(OutDir)$(TargetName).xex" DestinationFiles="$(ProjectDir)Release\default.xex" />
+    <Message Importance="high" Text="Xbox UI8.2 ready: $(ProjectDir)Release\$(TargetName).xex" />
   </Target>
   <ImportGroup Label="ExtensionTargets" />
 </Project>
