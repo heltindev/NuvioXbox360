@@ -77,6 +77,8 @@ struct CloudAddon {
     picojson::value manifest;
 };
 static std::vector<picojson::value> s_sources;
+struct FailedSource {std::string key;unsigned long stamp;};
+static std::vector<FailedSource> s_failedSources;
 static std::vector<CloudAddon> s_addons;
 static int s_profile = 0, s_addonProfile = 0;
 static bool s_primaryAddons[7] = {false};
@@ -95,6 +97,7 @@ static void ClearProfileData() {
     ResetHistory();
     ClearCatalogCache();
     s_imageCache.clear();
+    s_failedSources.clear();
     s_sources.clear();
     s_art.clear(); s_addons.clear(); s_owner.clear();
     s_profile = s_addonProfile = 0;
@@ -747,6 +750,9 @@ static std::string StreamHintText(const picojson::value &stream) {
     const picojson::value &resolve=Field(stream,"clientResolve");
     const picojson::value &raw=Field(Field(resolve,"stream"),"raw");
     const picojson::value &parsed=StreamParsed(stream);
+    AppendStreamHint(text,Field(stream,"codec"));
+    AppendStreamHint(text,Field(stream,"videoCodec"));
+    AppendStreamHint(text,Field(stream,"resolution"));
     AppendStreamHint(text,Field(stream,"name"));
     AppendStreamHint(text,Field(stream,"title"));
     AppendStreamHint(text,Field(stream,"description"));
@@ -770,6 +776,9 @@ static std::string StreamHintText(const picojson::value &stream) {
         else if(height>=2160)text+=" 2160p";
         else if(height>=1440)text+=" 1440p";
         else if(height>720)text+=" 1080p";
+        else if(height>=720)text+=" 720p";
+        else if(height>=480)text+=" 480p";
+        else if(height>=360)text+=" 360p";
     }
     return text;
 }
@@ -832,6 +841,40 @@ static std::string SourceLanguageCountry(const picojson::value &stream) {
     return "--";
 }
 
+static std::string SourceKey(const picojson::value &stream) {
+    const picojson::value &resolve=Field(stream,"clientResolve");
+    std::string key=StreamText(Field(stream,"infoHash"));
+    if(key.empty())key=StreamText(Field(resolve,"infoHash"));
+    if(key.empty())key=StreamText(Field(stream,"url"));
+    if(key.empty())key=StreamText(Field(stream,"externalUrl"));
+    if(key.empty())key=StreamText(Field(resolve,"magnetUri"));
+    return key+"|"+AsString(Field(stream,"fileIdx"))+"|"+AsString(Field(resolve,"fileIdx"));
+}
+static bool RecentlyFailed(const picojson::value &stream) {
+    const std::string key=SourceKey(stream);
+    for(size_t i=0;i<s_failedSources.size();++i)
+        if(s_failedSources[i].key==key&&(unsigned long)(GetTickCount()-s_failedSources[i].stamp)<600000)return true;
+    return false;
+}
+static bool ExplicitCompatibleHints(const picojson::value &stream) {
+    const std::string hint=StreamCompatImpl::Lower(StreamHintText(stream));
+    const bool h264=StreamCompatImpl::HasToken(hint,"h264")||StreamCompatImpl::HasToken(hint,"h.264")||
+        StreamCompatImpl::HasToken(hint,"x264")||StreamCompatImpl::HasToken(hint,"avc");
+    const char *res[]={"720p","576p","480p","360p","240p","1280x720","1280x528","1280x536","854x480","640x480","640x360"};
+    bool sized=false;for(size_t i=0;i<sizeof(res)/sizeof(res[0]);++i)if(StreamCompatImpl::HasToken(hint,res[i]))sized=true;
+    const picojson::value *shapes[]={&stream,&StreamParsed(stream),&Field(stream,"video")};
+    for(size_t i=0;i<sizeof(shapes)/sizeof(shapes[0]);++i) {
+        const int width=AsInt(Field(*shapes[i],"width"),0),height=AsInt(Field(*shapes[i],"height"),0);
+        if(width>1280||height>720||AsInt(Field(*shapes[i],"bitDepth"),8)>8)return false;
+        if(width>0&&height>=144&&height<=720)sized=true;
+        const std::string resolution=AsString(Field(*shapes[i],"resolution"));
+        if(!resolution.empty()&&resolution.find_first_not_of("0123456789")==std::string::npos) {
+            const int value=std::atoi(resolution.c_str());if(value>720)return false;if(value>=144)sized=true;
+        }
+    }
+    return h264&&sized&&ClassifyTier(hint)==TIER_PLAY;
+}
+
 static std::string Sources(const std::string &id, int episode) {
     s_sources.clear();
     s_error.clear();
@@ -847,6 +890,7 @@ static std::string Sources(const std::string &id, int episode) {
     int count = 0, failed = 0, queried = 0;
     std::vector<std::vector<picojson::value> > candidates;
     std::vector<std::vector<std::string> > labels;
+    std::vector<std::string> providers;
     // No built-in stream providers: only enabled addons installed for this profile.
     for (size_t i = 0; i < s_addons.size() && i < 64; ++i) {
         CloudAddon &a = s_addons[i];
@@ -865,6 +909,7 @@ static std::string Sources(const std::string &id, int episode) {
         const picojson::array &streams = values.get<picojson::array>();
         candidates.push_back(std::vector<picojson::value>());
         labels.push_back(std::vector<std::string>());
+        providers.push_back(a.name.empty()?AsString(Field(a.manifest,"name")):a.name);
         int hidden=0;
         for (size_t j = 0; j < streams.size() && candidates.back().size() < 64; ++j) {
             const picojson::value &stream = streams[j];
@@ -888,7 +933,7 @@ static std::string Sources(const std::string &id, int episode) {
             if(tier==TIER_HIDDEN||(depth.is<double>()&&depth.get<double>()>8)||
                depthText=="10"||depthText=="12"||depthText=="16"){++hidden;continue;}
             const StreamCompat compat=StreamSupportHint(stream);
-            if(compat.support==STREAM_UNSUPPORTED){++hidden;continue;}
+            if(compat.support==STREAM_UNSUPPORTED||!ExplicitCompatibleHints(stream)||RecentlyFailed(stream)){++hidden;continue;}
             const std::string provider=a.name.empty()?AsString(Field(a.manifest,"name")):a.name;
             labels.back().push_back("[" + SourceLanguageCountry(stream) + "] " +
                 SafeText(provider, 24) + " / " + SafeText(label, 24) + " | " + SafeText(desc, 70) +
@@ -899,15 +944,17 @@ static std::string Sources(const std::string &id, int episode) {
         NUVIO_LOG("Stream addon #%d: returned=%d compatible=%d filtered=%d",(int)i+1,
             (int)streams.size(),(int)candidates.back().size(),hidden);
     }
-    // Round robin prevents one large provider from hiding all later add-ons.
+    // Fair allocation first; output contiguous provider sections afterwards.
+    std::vector<size_t> quota(candidates.size(),0);
     for(size_t row=0;row<64&&count<64;++row) {
         bool added=false;
-        for(size_t provider=0;provider<candidates.size()&&count<64;++provider) {
-            if(row>=candidates[provider].size())continue;
-            out+=labels[provider][row];s_sources.push_back(candidates[provider][row]);
-            ++count;added=true;
-        }
+        for(size_t provider=0;provider<candidates.size()&&count<64;++provider)
+            if(row<candidates[provider].size()){++quota[provider];++count;added=true;}
         if(!added)break;
+    }
+    for(size_t provider=0;provider<candidates.size();++provider)if(quota[provider]) {
+        out+="#provider\t"+SafeText(providers[provider],48)+"\n";
+        for(size_t row=0;row<quota[provider];++row){out+=labels[provider][row];s_sources.push_back(candidates[provider][row]);}
     }
     if(!queried){Error("No enabled streaming addon. Install one in Settings > Add-ons.");return out;}
     if (!count && failed && failed == queried) { Error("Stream addons unavailable. Retry with X."); return ""; }
@@ -1041,6 +1088,7 @@ static bool SelectProfile(int id) {
         Error("Select an unlocked Nuvio cloud profile first."); return false;
     }
     s_profile = id;
+    s_failedSources.clear();
     ResetHistory();
     s_addonProfile = s_primaryAddons[id] ? 1 : id;
     s_addonsLoaded = s_addonsComplete = false;
@@ -1461,6 +1509,7 @@ bool NuvioNativeSaveProgress(double seconds,double duration) {
 }
 double NuvioNativeResumePosition(const char *id){const WatchEntry *saved=FindHistory(id?id:"");return saved?saved->position:0;}
 int NuvioNativeResumeSeason(const char *id){const WatchEntry *saved=FindHistory(id?id:"");return saved?saved->season:-1;}
+int NuvioNativeRemainingSeconds(const char *id){const WatchEntry *saved=FindHistory(id?id:"");return saved&&saved->duration>saved->position?(int)(saved->duration-saved->position):0;}
 int NuvioNativeResumePercent(const char *id){const WatchEntry *saved=FindHistory(id?id:"");return saved&&saved->duration>0?(int)(100*saved->position/saved->duration):0;}
 bool NuvioNativeRemoveProgress(const char *id) {
     for(size_t i=0;i<s_history.size();++i)if(s_history[i].art.id==(id?id:"")){
@@ -1468,6 +1517,13 @@ bool NuvioNativeRemoveProgress(const char *id) {
     }return true;
 }
 
+void NuvioNativeRejectSource(int index) {
+    if(index<0||index>=(int)s_sources.size())return;
+    FailedSource failed;failed.key=SourceKey(s_sources[index]);failed.stamp=GetTickCount();
+    for(size_t i=0;i<s_failedSources.size();++i)if(s_failedSources[i].key==failed.key){s_failedSources.erase(s_failedSources.begin()+i);break;}
+    if(s_failedSources.size()>=64)s_failedSources.erase(s_failedSources.begin());
+    s_failedSources.push_back(failed); // RAM only; source keys never enter logs or persistent cache.
+}
 bool NuvioNativePlaybackSource(int index,NuvioPlaybackSource *source) {
     if(!source || index<0 || index>=(int)s_sources.size())return false;
     const picojson::value &stream=s_sources[index];
@@ -1738,6 +1794,10 @@ bool NuvioNativeGet(const char *path, int maxBody, NuvioHttpData *out) {
         body = Catalog(at == std::string::npos ? 0 : std::atoi(p.c_str() + at + 5) / 100, "", p.find("&refresh=1")!=std::string::npos);
     }
     else if (p.find("/search.tsv?q=") == 0) body = Catalog(0, Decode(p.substr(14)));
+    else if (p.find("/landscape/")==0&&p.find(".rgba")!=std::string::npos) {
+        Art *a=Artwork(p.substr(11,p.size()-16));
+        if(a&&!a->background.empty())body=Image(a->background,320,180,false);
+    }
     else if (p.find("/poster/") == 0 && p.find(".rgba") != std::string::npos) {
         Art *a = Artwork(p.substr(8, p.size() - 13));
         if (a) body = Image(a->poster, 192, 288, false);

@@ -425,7 +425,13 @@ bool NuvioGraphics::HasBackdrop() const { return m_backdrop != NULL; }
 
 void NuvioGraphics::Backdrop(float x, float y, float w, float h)
 {
-    if (m_backdrop) Quad(x, y, w, h, 0, 0, 1, 1, m_backdrop, 0xFFFFFFFF);
+    if(!m_backdrop||w<=0||h<=0)return;
+    // Backdrops arrive as 16:9 textures. Center crop, never stretch the artwork.
+    const float source=16.0f/9.0f,dest=w/h;
+    float u0=0,v0=0,u1=1,v1=1;
+    if(dest>source){const float fraction=source/dest;v0=(1-fraction)*0.5f;v1=1-v0;}
+    else {const float fraction=dest/source;u0=(1-fraction)*0.5f;u1=1-u0;}
+    Quad(x,y,w,h,u0,v0,u1,v1,m_backdrop,0xFFFFFFFF);
 }
 
 void NuvioGraphics::End()

@@ -1,6 +1,6 @@
 // Independent C++98 implementation of BEP 3/5/9/10/15, for Xbox 360.
 // Limits: IPv4, v1 SHA-1 torrents, 64 discovered peers, 1 MiB metadata,
-// 4 MiB per piece and two verified pieces in RAM. No whole-file download.
+// 16 MiB per piece and a bounded 48 MiB verified cache in RAM. No whole-file download.
 #ifdef _XBOX
 #include <xtl.h>
 #include <winsockx.h>
@@ -11,6 +11,8 @@
 #include <windows.h>
 #endif
 #include "NuvioTorrent.h"
+#include "NuvioBufferPolicy.h"
+#include "StreamCompat.h"
 #include "Http.h"
 #include <map>
 #include <vector>
@@ -222,7 +224,8 @@ struct NuvioTorrent::Impl {
     bool choked,supportsExtension;
     unsigned clock;
     struct Cache {int piece;unsigned age;std::vector<unsigned char> bytes;Cache():piece(-1),age(0){}};
-    Cache cache[2];
+    enum { CACHE_SLOTS=12, CACHE_BYTES=NuvioBufferPolicy::TORRENT_CACHE_BYTES };
+    Cache cache[CACHE_SLOTS];
     Impl():quit(0),phase(0),peer(INVALID_SOCKET),control(INVALID_SOCKET),position(0),fileOffset(0),
         fileSize(0),totalSize(0),pieceLength(0),selectedFile(-1),peerIndex(-1),metadataId(0),nextPeer(0),nextMetadataPeer(0),refreshed(false),metadataRejected(0),choked(true),supportsExtension(false),clock(0) {
         InitializeCriticalSection(&lock);
@@ -271,6 +274,12 @@ struct NuvioTorrent::Impl {
 #ifdef _XBOX
         BOOL insecure=TRUE;setsockopt(s,SOL_SOCKET,0x5801,(const char*)&insecure,sizeof(insecure));
 #endif
+        if(type==SOCK_STREAM) {
+            int one=1,receiveBytes=1024*1024,sendBytes=128*1024;
+            setsockopt(s,IPPROTO_TCP,TCP_NODELAY,(const char*)&one,sizeof(one));
+            setsockopt(s,SOL_SOCKET,SO_RCVBUF,(const char*)&receiveBytes,sizeof(receiveBytes));
+            setsockopt(s,SOL_SOCKET,SO_SNDBUF,(const char*)&sendBytes,sizeof(sendBytes));
+        }
         u_long yes=1;ioctlsocket(s,FIONBIO,&yes);return s;
     }
     void Set(SOCKET &target,SOCKET value) {EnterCriticalSection(&lock);target=value;LeaveCriticalSection(&lock);}
@@ -514,7 +523,7 @@ struct NuvioTorrent::Impl {
         DWORD totalDeadline=GetTickCount()+budget;
         SyncFlags();
         for(;!quit&&(LONG)(totalDeadline-GetTickCount())>0;) {
-            const int p=ConnectBatch(firstPeer,4000,totalDeadline);
+            const int p=ConnectBatch(firstPeer,2500,totalDeadline);
             if(p<0)break;
             nextMetadataPeer=0; // 'tried' flags track progress; a later pass rescans untried peers
             // 'peer' is already connected and BEP 10 handshaken by ConnectBatch.
@@ -579,7 +588,7 @@ struct NuvioTorrent::Impl {
     bool FileInfo() {
         Value info;if(!Parser(metadata).Parse(info)||info.type!='d')return Fail("Metadados torrent invalidos.");
         __int64 length=info.Get("piece length").number;
-        if(length<16384||length>4*1024*1024||(length&(length-1)))return Fail("Tamanho de parte do torrent nao suportado (maximo 4 MiB).");
+        if(length<16384||length>16*1024*1024||(length&(length-1)))return Fail("Tamanho de parte do torrent nao suportado (maximo 16 MiB).");
         pieceLength=(int)length;pieceHashes=info.Get("pieces").text;
         const Value &files=info.Get("files");
         if(files.type=='l') {
@@ -611,6 +620,7 @@ struct NuvioTorrent::Impl {
         }
         if(pieceHashes.empty()||pieceHashes.size()%20||pieceHashes.size()/20!=(size_t)((totalSize+pieceLength-1)/pieceLength))
             return Fail("Tabela de verificacao do torrent invalida.");
+        if(ClassifyTier(name)==TIER_HIDDEN)return Fail("Resolution or codec in the selected torrent file is unsupported. Choose H.264 up to 720p.");
         if(name.size()>255)name.resize(255);
         phase=3;return true;
     }
@@ -627,11 +637,11 @@ struct NuvioTorrent::Impl {
             int id;std::string payload;
             if(!ReadMessage(id,payload,GetTickCount()+5000))return false;
         }
-        if(!HasPiece(piece)) {
+        if(!bitfield.empty()&&!HasPiece(piece)) {
             TLOG("Torrent: peer #%d lacks piece %d (bitfield %d bytes)",peerIndex,piece,(int)bitfield.size());
             return false;
         }
-        deadline=GetTickCount()+20000;
+        deadline=GetTickCount()+9000;
         while(choked&&!quit) {
             int id;std::string payload;
             if(!Wait(peer,false,deadline)||!ReadMessage(id,payload,GetTickCount()+5000)) {
@@ -646,9 +656,9 @@ struct NuvioTorrent::Impl {
         if(amount<=0)return false;bytes.resize(amount);
         const int blocks=(amount+16383)/16384;
         std::vector<unsigned char> sent(blocks,0),done(blocks,0);
-        int inflight=0,received=0;DWORD deadline=GetTickCount()+25000;
-        while(received<blocks&&!quit) {
-            for(int b=0;b<blocks&&inflight<8;++b)if(!sent[b]) {
+        int inflight=0,received=0;DWORD deadline=GetTickCount()+12000, hard=GetTickCount()+90000;
+        while(received<blocks&&!quit&&(LONG)(hard-GetTickCount())>0) {
+            for(int b=0;b<blocks&&inflight<32;++b)if(!sent[b]) {
                 std::string request;Put32(request,piece);Put32(request,b*16384);Put32(request,(std::min)(16384,amount-b*16384));
                 if(!Message(6,request,deadline))return false;sent[b]=1;++inflight;
             }
@@ -660,10 +670,10 @@ struct NuvioTorrent::Impl {
             int b=begin/16384,want=(std::min)(16384,amount-(int)begin);
             if((int)payload.size()!=8+want||!sent[b])return false;
             if(!done[b]) {
-                std::memcpy(&bytes[begin],payload.data()+8,want);done[b]=1;++received;--inflight;
+                std::memcpy(&bytes[begin],payload.data()+8,want);done[b]=1;++received;--inflight;deadline=GetTickCount()+12000;if((LONG)(deadline-hard)>0)deadline=hard;
             }
         }
-        return !quit&&Sha1(&bytes[0],bytes.size())==pieceHashes.substr((size_t)piece*20,20);
+        return !quit&&received==blocks&&Sha1(&bytes[0],bytes.size())==pieceHashes.substr((size_t)piece*20,20);
     }
     // One more tracker + DHT round when every known peer has failed for the current piece.
     void RefreshPeers() {
@@ -675,9 +685,20 @@ struct NuvioTorrent::Impl {
         TLOG("Torrent: refresh done, %d peers",(int)peers.size());
     }
     Cache *Piece(int piece) {
-        for(int i=0;i<2;++i)if(cache[i].piece==piece){cache[i].age=++clock;return &cache[i];}
-        int slot=cache[0].piece<0?0:cache[1].piece<0?1:cache[0].age<cache[1].age?0:1;
-        Cache &item=cache[slot];item.piece=-1;phase=4;
+        for(int i=0;i<CACHE_SLOTS;++i)if(cache[i].piece==piece){cache[i].age=++clock;return &cache[i];}
+        const size_t amount=(size_t)(std::min)((__int64)pieceLength,totalSize-(__int64)piece*pieceLength);
+        size_t used=0;int slot=-1;
+        for(int i=0;i<CACHE_SLOTS;++i){used+=cache[i].bytes.capacity();if(cache[i].piece<0&&slot<0)slot=i;}
+        while(slot<0||used+amount>CACHE_BYTES) {
+            int old=-1;
+            for(int i=0;i<CACHE_SLOTS;++i)if(cache[i].bytes.capacity()&&
+                (old<0||cache[i].age<cache[old].age))old=i;
+            if(old<0)break;
+            used-=cache[old].bytes.capacity();std::vector<unsigned char>().swap(cache[old].bytes);
+            cache[old].piece=-1;if(slot<0)slot=old;
+        }
+        if(slot<0)return NULL;
+        Cache &item=cache[slot];std::vector<unsigned char>().swap(item.bytes);item.piece=-1;phase=4;
         SyncFlags();
         // 'tried' is per piece: every reachable peer gets a chance, unreachable ones ('dead') are skipped.
         std::fill(tried.begin(),tried.end(),(unsigned char)0);
@@ -692,7 +713,7 @@ struct NuvioTorrent::Impl {
                     tried[next]=1;
                     if(!ConnectPeer(next,4500)){Close(peer);peerIndex=-1;continue;}
                 } else {
-                    next=ConnectBatch(0,4000,limit,false);
+                    next=ConnectBatch(0,2500,limit,false);
                     if(next<0) {
                         if(!refreshed&&!quit){RefreshPeers();continue;}
                         break;

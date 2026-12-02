@@ -56,7 +56,7 @@ def main():
     multi = '--multi' in sys.argv
     if multi:
         data = b'P' * 12345 + data
-    piece_length = 262144
+    piece_length = 8 * 1024 * 1024 if "--large-piece" in sys.argv else 262144
     entry = {'name': 'sample.mp4', 'piece length': piece_length,
              'pieces': b''.join(hashlib.sha1(data[i:i+piece_length]).digest()
                                for i in range(0, len(data), piece_length))}

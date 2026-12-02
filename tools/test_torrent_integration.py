@@ -14,13 +14,14 @@ def main():
     payload = bytes(range(256)) * 18000
     scenarios = [
         ('standard', []),
+        ('large-piece', ['--large-piece']),
         ('multi', ['--multi']),
         ('metadata', ['--large-metadata', '--pipeline-metadata', '--split-handshake', '--reject-peer']),
         ('corrupt', ['--corrupt']),
     ]
     for name, options in scenarios:
         sample = WORK / (name + '.bin')
-        sample.write_bytes(payload)
+        sample.write_bytes(payload * 2 if name == "large-piece" else payload)
         magnet_file = sample.with_suffix('.magnet.txt')
         if magnet_file.exists():
             magnet_file.unlink()

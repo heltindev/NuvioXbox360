@@ -1,0 +1,28 @@
+{
+  "development_marker": "Xbox UI8.6 - 02.12.2026",
+  "physical_console_validation": "pending for this build",
+  "source_baseline": "42d499d4ea14c6b84d6df9eb60537a8de750f50e",
+  "tests": {
+    "buffer_policy": "pass: measured/indeterminate percentage, short clips, startup/rebuffer targets, compressed-memory cap",
+    "core": "pass: navigation, profiles and language",
+    "cloud": "pass: provider sections, strict format metadata, recently failed source suppression, profile history and artwork",
+    "torrent": "pass: SHA1, bencode, standard/multifile, 8 MiB pieces, fragmented metadata, rejecting peer, corrupt piece and seek",
+    "xbox_release": "pass: Visual Studio 2010 / XDK Release Xbox 360",
+    "opcode_audit": {
+      "instruction_words": 2035968,
+      "forbidden_hits": 0
+    }
+  },
+  "artifact": {
+    "path": "VisualStudio2010/Release/NUVIO.xex",
+    "size_bytes": 10760192,
+    "sha256": "45acea9cb15c02eef503a91d07ac11052747be5680f8ae8ebe9e7f2de3d3c9b1",
+    "xex_header": "XEX2"
+  },
+  "limitations": [
+    "No guarantee of peer availability or sustained source throughput",
+    "Unknown-format sources are hidden by the strict filter",
+    "Physical-console UI8.6 visual, A/V sync and latency validation pending",
+    "Local watch history; no cloud watch-progress synchronization"
+  ]
+}

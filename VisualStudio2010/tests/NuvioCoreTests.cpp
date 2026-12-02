@@ -54,6 +54,10 @@ int main(int argc, char **argv)
     assert(ClassifyStream("Filme av1scene h264").support == STREAM_OK);
     assert(ClassifyStream("Filme H.264 1080p").support == (NUVIO_ALLOW_ALL_STREAMS ? STREAM_UNKNOWN : STREAM_UNSUPPORTED));
     assert(ClassifyTier("720p x264")==TIER_PLAY);
+    assert(ClassifyTier("1380x720 H264")==TIER_HIDDEN);
+    assert(ClassifyTier("1280x720 H264")==TIER_PLAY);
+    assert(ClassifyTier("720x576 MPEG-2")==TIER_PLAY);
+    assert(ClassifyTier("1280x800 H264")==TIER_HIDDEN);
     assert(ClassifyTier("1080p x264")==TIER_HIDDEN);
     assert(ClassifyTier("4K H.264")==TIER_HIDDEN);
     assert(ClassifyTier("2160p HEVC")==TIER_HIDDEN);

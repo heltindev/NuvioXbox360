@@ -91,9 +91,20 @@ inline StreamCompat ClassifyStream(const std::string &title) {
 //   TIER_PLAY     720p or below / unknown resolution: opens and plays now.
 //   TIER_HIDDEN   incompatible codecs or resolutions above 720p.
 enum StreamTier { TIER_PLAY = 0, TIER_HIDDEN };
+inline bool OversizeDimensions(const std::string &t) {
+    for(size_t i=0;i<t.size();++i) {
+        if(!std::isdigit((unsigned char)t[i])||(i&&std::isalnum((unsigned char)t[i-1])))continue;
+        size_t a=i;int w=0,h=0;
+        while(a<t.size()&&std::isdigit((unsigned char)t[a])&&a-i<5)w=w*10+t[a++]-'0';
+        if(a-i<3||a>=t.size()||t[a]!='x')continue;
+        size_t b=++a;while(a<t.size()&&std::isdigit((unsigned char)t[a])&&a-b<5)h=h*10+t[a++]-'0';
+        if(a-b>=3&&w>=320&&h>=200&&(w>1280||h>720)&&(a==t.size()||!std::isalnum((unsigned char)t[a])))return true;
+    }return false;
+}
 inline StreamTier ClassifyTier(const std::string &title) {
     using namespace StreamCompatImpl;
     const std::string t=Lower(title);
+    if(OversizeDimensions(t))return TIER_HIDDEN;
     // Codecs the Xbox 360 decoder cannot handle (no HEVC; software H.264 is 8-bit only).
     if(HasToken(t,"hevc")||HasToken(t,"h265")||HasToken(t,"h.265")||HasToken(t,"h 265")||
        HasToken(t,"x265")||HasToken(t,"10bit")||HasToken(t,"10-bit")||HasToken(t,"10 bit")||
