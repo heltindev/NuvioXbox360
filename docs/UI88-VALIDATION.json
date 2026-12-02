@@ -1,0 +1,31 @@
+{
+  "development_marker": "Xbox UI8.8 - Diagnostics",
+  "published_release": false,
+  "source_baseline": "75404952b547cc7bdd65a8191889282edbe259da",
+  "tests": {
+    "log_file_and_redaction": "pass: append/reopen, threaded writers, credentials, URL omission, write failure and exact 16 MiB cap",
+    "runner_lifecycle": "pass with decoder/HTTP mocks: offline, failure, cancellation, rerun, cleanup, export",
+    "synthetic_fixtures": "pass: embedded hashes, host FFmpeg decode, 24 frames and AAC for both clips; not Xenon validation",
+    "torrent_self_test": "pass: actual SHA-1, bounded bencode and magnet parsing",
+    "performance_core_cloud_buffer": "pass",
+    "controlled_torrent_integration": "pass: standard, multi-file, 8 MiB piece, split metadata, rejection fallback, corruption, seek and abort",
+    "xbox_release": "pass: VS2010/XDK Release; copied XEX equals build output; marker verified in linked PE",
+    "opcode_audit": {
+      "instruction_words": 2044672,
+      "forbidden_hits": 0
+    }
+  },
+  "artifact": {
+    "path": "VisualStudio2010/Release/NUVIO.xex",
+    "size_bytes": 10924032,
+    "sha256": "677458797556fc2fae1a7e1c7bbc9b76d4807a5bbcc2591127e26073aa294ba6",
+    "xex_header": "XEX2"
+  },
+  "physical_console_validation": "pending: execute suite and real playback, copy log.txt and check UI/cancellation/long sessions",
+  "known_limits": [
+    "Unavailable/observational checks are SKIP",
+    "Live FPS differs from unpaced decoder throughput",
+    "log.txt is append-only and bounded to 16 MiB; no upload",
+    "No new release or package published"
+  ]
+}

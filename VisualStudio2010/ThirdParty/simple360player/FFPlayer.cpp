@@ -233,6 +233,8 @@ void FFPlayer::Open( const std::vector<std::string>& urls, const std::vector<std
                      const std::string& headers, double startSeconds, double timeOffset, double durationHint, const std::string& prepareBody )
 {
     Stop();
+    m_performance=NuvioPerformance::Current();
+    m_ratePermille=0;m_measureTick=GetTickCount();m_measureKiB=0;
     {
         MEMORYSTATUS mem;
         GlobalMemoryStatus( &mem );
@@ -568,8 +570,8 @@ bool FFPlayer::OpenMedia( std::string& error )
             Log::Write("Player source %u: video size 0x0 after probing", (unsigned)m_current);
             fg_close(m_media);m_media=NULL;return false;
         }
-        if(info.width>1280 || info.height>720) {
-            error="Resolucao acima de 720p. Converta para H.264 720p antes de assistir.";
+        if(info.width>NuvioPerformance::MaxWidth(m_performance) || info.height>m_performance.maxHeight) {
+            error="Video exceeds the selected resolution limit. Choose a lower-resolution source or change Performance settings.";
             Log::Write("Player source %u: %dx%d exceeds 720p", (unsigned)m_current, info.width, info.height);
             fg_close(m_media);m_media=NULL;continue;
         }
@@ -1397,7 +1399,7 @@ void FFPlayer::RenderFrame( const D3DRECT& screen )
 
 double FFPlayer::BufferTargetSeconds() const
 {
-    return NuvioBufferPolicy::TargetSeconds(m_audioStarted!=0,m_duration-m_lastPts);
+    return NuvioPerformance::Target(m_performance,m_audioStarted!=0,m_duration-m_lastPts,m_ratePermille/1000.0);
 }
 double FFPlayer::BufferedSeconds() const
 {
@@ -1465,6 +1467,18 @@ void FFPlayer::GetStats( Stats& s )
     s.width = m_frameW;
     s.height = m_frameH;
     s.skippingB = m_skippingB;
+    s.torrentKiB=m_torrent?m_torrent->ReceivedKiB():0;
+    s.cacheLimitMiB=m_torrent?m_torrent->CacheLimitMiB():0;
+    const DWORD now=GetTickCount(),elapsed=now-m_measureTick;
+    if(m_active&&elapsed>=1000) {
+        if(m_torrent&&m_duration>0&&m_streamSize>0) {
+            const double bps=(s.torrentKiB-m_measureKiB)*1024.0*1000.0/elapsed;
+            const double bitrate=m_streamSize/m_duration;
+            LONG ratio=(LONG)(bps/bitrate*1000.0);if(ratio<0)ratio=0;if(ratio>10000)ratio=10000;
+            InterlockedExchange(&m_ratePermille,ratio);
+        }
+        m_measureTick=now;m_measureKiB=s.torrentKiB;
+    }
     EnterCriticalSection( &m_lock );
     s.videoPackets = (int)m_videoQ.items.size();
     s.audioPackets = (int)m_audioQ.items.size();
@@ -1538,4 +1552,3 @@ std::string FFPlayer::SubtitleAt( double seconds )
     LeaveCriticalSection( &m_lock );
     return out;
 }
-

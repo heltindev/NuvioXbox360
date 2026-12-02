@@ -13,6 +13,31 @@
 
 > **Experimental software — still in development.** Some videos may not open, load slowly or pause to buffer. This is not an official Microsoft or NuvioMedia app.
 
+
+## Automatic Torrentio movie benchmark (UI8.9)
+
+The one-button suite now requests **Sintel** through Torrentio, runs a bounded
+60-second player sample when a compatible source exists and automatically exports
+the full log on completion, failure or cancellation. No release is published.
+See [flow, attribution and limits](docs/TORRENTIO-BENCHMARK.md).
+
+## Unified diagnostics development build (UI8.8)
+
+The Benchmark tab now has **Run all available tests** and **Export complete report**.
+Automatic console diagnostics, video-open events and detailed playback samples
+append to one **log.txt** beside the XEX. Synthetic 480p/720p H.264/AAC clips are
+embedded for decoder checks. See [suite, export and limits](docs/DIAGNOSTICS-LOG.md).
+This is source/local-XEX work only; no new release is published.
+
+## Performance Update development preview (UI8.7)
+
+The new **Settings > Media > Performance & Streaming** section includes real
+profile, resolution, buffer/cache and discovery controls, theoretical estimates
+and a live playback benchmark. See [controls, profiles and current limits](docs/PERFORMANCE-STREAMING.md)
+and [validation](docs/UI87-VALIDATION.json). This development build is packaged
+locally as v1.1.0-preview.1 and needs physical-console testing.
+The published standard release below remains v1.0.0.
+
 ## Download
 
 | Version | Status |

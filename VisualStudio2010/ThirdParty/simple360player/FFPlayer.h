@@ -4,6 +4,7 @@
 #include <vector>
 #include <deque>
 #include "ffglue.h"
+#include "NuvioPerformance.h"
 
 struct IXAudio2;
 struct IXAudio2MasteringVoice;
@@ -61,6 +62,8 @@ public:
         __int64 bytesRead;
         int     width, height;
         bool    skippingB;
+        long torrentKiB;
+        int cacheLimitMiB;
     };
     void         GetStats( Stats& s );
     std::wstring MediaInfo() const;     // "h264 1280x720 / aac  [direct play]"
@@ -78,6 +81,10 @@ public:
     std::string  SubtitleAt( double seconds );    // UTF-8, empty if nothing is shown
 
 private:
+    NuvioPerformance::Options m_performance;
+    volatile LONG m_ratePermille;
+    DWORD m_measureTick;
+    long m_measureKiB;
     // --- worker threads ---
     static DWORD WINAPI DemuxThread( LPVOID p );
     static DWORD WINAPI VideoThread( LPVOID p );
@@ -236,4 +243,3 @@ private:
     bool                       m_speedTest;
     DWORD                      m_statsTick;
 };
-

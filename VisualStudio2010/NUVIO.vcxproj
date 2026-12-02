@@ -53,7 +53,7 @@
     <Link>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalLibraryDirectories>$(ProjectDir)ThirdParty\x360-homebrew-libs\build\Release\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>video.lib;guard.lib;xaudio2.lib;xmcore.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libavformat\Xbox 360\Release\libavformat.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libavcodec\Xbox 360\Release\libavcodec.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libswscale\Xbox 360\Release\libswscale.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libavutil\Xbox 360\Release\libavutil.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\external\zlib\Xbox 360\Release\zlib.lib;https.lib;mbedtls.lib;log.lib;xapilibd.lib;d3d9d.lib;d3dx9d.lib;xgraphics.lib;xnet.lib;xboxkrnl.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>video.lib;guard.lib;xaudio2.lib;xmcore.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libavformat\Xbox 360\Release\libavformat.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libavcodec\Xbox 360\Release\libavcodec.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libswscale\Xbox 360\Release\libswscale.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libavutil\Xbox 360\Release\libavutil.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\external\zlib\Xbox 360\Release\zlib.lib;https.lib;mbedtls.lib;xapilibd.lib;d3d9d.lib;d3dx9d.lib;xgraphics.lib;xnet.lib;xboxkrnl.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <ImageXex>
       <ConfigurationFile>$(ProjectDir)xex.xml</ConfigurationFile>
@@ -70,7 +70,7 @@
     <Link>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalLibraryDirectories>$(ProjectDir)ThirdParty\x360-homebrew-libs\build\Release\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>video.lib;guard.lib;xaudio2.lib;xmcore.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libavformat\Xbox 360\Release\libavformat.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libavcodec\Xbox 360\Release\libavcodec.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libswscale\Xbox 360\Release\libswscale.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libavutil\Xbox 360\Release\libavutil.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\external\zlib\Xbox 360\Release\zlib.lib;https.lib;mbedtls.lib;log.lib;xapilib.lib;d3d9.lib;d3dx9.lib;xgraphics.lib;xnet.lib;xboxkrnl.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>video.lib;guard.lib;xaudio2.lib;xmcore.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libavformat\Xbox 360\Release\libavformat.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libavcodec\Xbox 360\Release\libavcodec.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libswscale\Xbox 360\Release\libswscale.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\libavutil\Xbox 360\Release\libavutil.lib;$(ProjectDir)ThirdParty\x360-homebrew-libs\external\ffmpeg360\vcproj\external\zlib\Xbox 360\Release\zlib.lib;https.lib;mbedtls.lib;xapilib.lib;d3d9.lib;d3dx9.lib;xgraphics.lib;xnet.lib;xboxkrnl.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <ImageXex>
       <ConfigurationFile>$(ProjectDir)xex.xml</ConfigurationFile>
@@ -86,6 +86,14 @@
   <ItemGroup>
     <ClInclude Include="src\NuvioApp.h" />
     <ClInclude Include="src\NuvioBufferPolicy.h" />
+    <ClInclude Include="src\NuvioPerformance.h" />
+    <ClInclude Include="src\NuvioDiagnostics.h" />
+    <ClInclude Include="src\NuvioAddonProbe.h" />
+    <ClInclude Include="src\NuvioAddonPlaybackUI.inc" />
+    <ClInclude Include="src\NuvioDiagnosticChecks.h" />
+    <ClInclude Include="src\NuvioDiagnosticClips.h" />
+    <ClInclude Include="ThirdParty\x360-homebrew-libs\log\NuvioLogText.h" />
+    <ClInclude Include="src\NuvioPerformanceUI.inc" />
     <ClInclude Include="src\NuvioTranslations.inc" />
     <ClInclude Include="src\NuvioTorrent.h" />
     <ClInclude Include="src\NuvioCatalog.h" />
@@ -100,6 +108,8 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\NuvioApp.cpp" />
+    <ClCompile Include="src\NuvioDiagnostics.cpp" />
+    <ClCompile Include="ThirdParty\x360-homebrew-libs\log\Log.cpp" />
     <ClCompile Include="src\NuvioTorrent.cpp" />
     <ClCompile Include="src\NuvioCatalog.cpp" />
     <ClCompile Include="src\NuvioGraphics.cpp" />
@@ -115,7 +125,7 @@
     <Exec Command="python &quot;$(ProjectDir)..\tools\audit_xenon_vmx.py&quot; &quot;$(OutDir)$(TargetName).exe&quot; --report &quot;$(ProjectDir)obj\xenon-app-opcodes.json&quot;" />
     <MakeDir Directories="$(ProjectDir)Release" />
     <Copy SourceFiles="$(OutDir)$(TargetName).xex" DestinationFiles="$(ProjectDir)Release\NUVIO.xex" />
-    <Message Importance="high" Text="Xbox UI8.6 ready: $(ProjectDir)Release\NUVIO.xex" />
+    <Message Importance="high" Text="Xbox UI8.9 addon test ready: $(ProjectDir)Release\NUVIO.xex" />
   </Target>
   <ImportGroup Label="ExtensionTargets" />
 </Project>

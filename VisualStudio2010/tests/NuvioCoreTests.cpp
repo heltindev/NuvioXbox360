@@ -193,7 +193,7 @@ int main(int argc, char **argv)
     NuvioOpenScreen(&state, NUVIO_SCREEN_SETTINGS);
     assert(state.screen == NUVIO_SCREEN_SETTINGS);
     assert(state.sidebarItem==3 && state.settingsCategoriesFocused);
-    assert(NuvioSettingsItemCount(0)==3 && NuvioSettingsItemCount(2)==2);
+    assert(NuvioSettingsItemCount(0)==3 && NuvioSettingsItemCount(2)==3);
     assert(NuvioSettingsItemEnabled(0,0));
     assert(NuvioSettingsItemEnabled(0,1));
     assert(NuvioSettingsItemEnabled(1,0));

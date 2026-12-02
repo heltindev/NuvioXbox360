@@ -48,13 +48,13 @@ static NuvioScreen SidebarScreen(int index)
 }
 int NuvioSettingsItemCount(int category)
 {
-    static const int count[5]={3,2,2,2,2};
+    static const int count[5]={3,2,3,2,2};
     return category>=0&&category<5?count[category]:0;
 }
 bool NuvioSettingsItemEnabled(int category,int row)
 {
     // Only implemented settings can be opened. Other entries are displayed dimmed.
-    return (category==0&&(row==0||row==1))||(category==1&&row==0)||(category==2&&(row==0||row==1));
+    return (category==0&&(row==0||row==1))||(category==1&&row==0)||(category==2&&(row>=0&&row<3));
 }
 
 static void CopyText(char *target, int length, const char *source)
@@ -210,6 +210,8 @@ void NuvioSelect(NuvioState *state, int catalogIndex)
         } else if(state->settingsCategory==2&&state->selectedRow==1) {
             state->screen=NUVIO_SCREEN_P2P_SETTINGS;
             state->selectedRow=0;
+        } else if(state->settingsCategory==2&&state->selectedRow==2) {
+            state->screen=NUVIO_SCREEN_PERFORMANCE;state->selectedRow=0;state->selectedColumn=0;
         } else if(state->settingsCategory==1&&state->selectedRow==0) {
             state->screen=NUVIO_SCREEN_LANGUAGE;state->selectedRow=NuvioLanguage();
         }
@@ -260,6 +262,10 @@ void NuvioBack(NuvioState *state)
         case NUVIO_SCREEN_LANGUAGE:
             state->screen=NUVIO_SCREEN_SETTINGS;state->settingsCategory=1;
             state->settingsCategoriesFocused=false;state->selectedRow=0;
+            state->sidebarFocused=false;break;
+        case NUVIO_SCREEN_PERFORMANCE:
+            state->screen=NUVIO_SCREEN_SETTINGS;state->settingsCategory=2;
+            state->settingsCategoriesFocused=false;state->selectedRow=2;
             state->sidebarFocused=false;break;
         case NUVIO_SCREEN_P2P_SETTINGS:
             state->screen = NUVIO_SCREEN_SETTINGS;
@@ -322,6 +328,7 @@ const char *NuvioScreenName(NuvioScreen screen)
         case NUVIO_SCREEN_LIBRARY: return "My Library";
         case NUVIO_SCREEN_SETTINGS: return "Settings";
         case NUVIO_SCREEN_ACCOUNT: return NuvioTranslate("Account");
+        case NUVIO_SCREEN_PERFORMANCE: return NuvioTranslate("Performance & Streaming");
         case NUVIO_SCREEN_LANGUAGE: return NuvioTranslate("App language");
         case NUVIO_SCREEN_P2P_SETTINGS: return "Streaming P2P";
         case NUVIO_SCREEN_DETAILS: return "Details";

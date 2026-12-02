@@ -52,3 +52,12 @@ __pycache__/
 # Runtime-only public cache and local downloads
 NuvioCache/
 Downloads/
+
+
+nuvio_performance.cfg
+
+log.txt
+
+nuvio_diagnostic.tmp
+
+nuvio_diagnostic_cfg.tmp

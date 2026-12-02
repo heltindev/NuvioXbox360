@@ -1,3 +1,26 @@
+# NUVIO v1.1.0-preview.1 - Performance Update / UI8.7
+
+Local development package for the new Settings > Media > Performance & Streaming
+section. This preview has not been published as a GitHub release. The standard
+published release remains v1.0.0.
+
+Actual controls: four presets, automatic/manual buffer policy, 480p/720p limit,
+2/4/8/16 parallel connection attempts, 32/64/96/128 MiB cache ceilings,
+10/20/30/60-second buffer targets, trackers/DHT/PEX, light interface and live
+benchmark. Changes persist on this Xbox and apply to the next video.
+
+The transfer engine still uses one data peer. GPU decoding, 1080p and other
+pending technologies cannot be enabled. Estimates show multi-peer ideals and
+current single-peer limits separately. Full implementation/measurement details
+and remaining hardware validation: PERFORMANCE-STREAMING.md and UI87-VALIDATION.json.
+
+XDK Release and opcode audit passed (2,040,064 instruction words, zero forbidden
+hits). Physical-console performance/layout testing remains pending.
+
+---
+
+## Historical release notes
+
 # NUVIO v1.0.0 - Xbox UI8.6
 
 **Current and latest release.** This standard release replaces the alpha releases

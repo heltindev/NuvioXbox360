@@ -16,6 +16,8 @@
 #include "NuvioPlayback.h"
 #include "StreamCompat.h"
 #include "NuvioTorrent.h"
+#include "NuvioPerformance.h"
+#include "NuvioDiagnostics.h"
 #include "FFPlayer.h"
 #include <vector>
 #include <string>
@@ -35,6 +37,7 @@ static const char *kUiConfigFile = "game:\\nuvio_ui.cfg";
 static bool g_p2pEnabled = true;
 static bool g_hideTorrentStats = false;
 static bool g_playingTorrent = false;
+static bool g_localPlaying=false;
 static std::string g_playerTitle; // source name shown in the player header, like the desktop app
 static void LoadP2PSettings() {
     std::FILE *file=std::fopen(kP2PConfigFile,"rb");
@@ -1041,14 +1044,14 @@ static void DrawSettingsScreen(NuvioGraphics &g, const NuvioState &state, bool o
     const char *titles[5][3]={
         {NuvioTranslate("Account"),NuvioTranslate("Switch profile"),NuvioTranslate("Group session")},
         {NuvioTranslate("Language"),NuvioTranslate("Layout"),NULL},
-        {NuvioTranslate("Add-ons"),NuvioTranslate("P2P Streaming"),NULL},
+        {NuvioTranslate("Add-ons"),NuvioTranslate("P2P Streaming"),NuvioTranslate("Performance & Streaming")},
         {NuvioTranslate("Integrations"),NuvioTranslate("Tracking"),NULL},
         {NuvioTranslate("Advanced"),NuvioTranslate("About"),NULL}
     };
     const char *subtitles[5][3]={
         {NuvioTranslate("Account and synchronization status"),NuvioTranslate("Switch to a different profile"),NuvioTranslate("Join friends with a session code")},
         {NuvioTranslate("Choose English or Portuguese (Brazil)"),NuvioTranslate("Home, cards, details, streams and navigation"),NULL},
-        {NuvioTranslate("Manage add-ons and discovery sources"),NuvioTranslate("Enable P2P, hide statistics and clear cache"),NULL},
+        {NuvioTranslate("Manage add-ons and discovery sources"),NuvioTranslate("Enable P2P, hide statistics and clear cache"),NuvioTranslate("Profiles, buffering, cache and live benchmark")},
         {NuvioTranslate("Manage available integrations"),NuvioTranslate("Providers for library and watch progress"),NULL},
         {NuvioTranslate("Startup and profile behavior"),NuvioTranslate("App information, updates and credits"),NULL}
     };
@@ -1076,7 +1079,7 @@ static void DrawSettingsScreen(NuvioGraphics &g, const NuvioState &state, bool o
     g.Logo(740,435,26);
     g.Text(772,436,23,"NUVIO",TEXT_WHITE);
     g.Text(665,481,15,NuvioTranslate("Nuvio for Xbox 360"),TEXT_DIM);
-    g.Text(655,506,14,"Xbox UI8.6 - 02.12.2026 | streams",TEXT_DIM);
+    g.Text(655,506,14,"Xbox UI8.9 - Addon benchmark",TEXT_DIM);
     DrawStatusLine(g,645);
     DrawControllerFooter(g,328,685,NuvioTranslate("A: Open    B: Back    Y: Account"));
 }
@@ -1129,6 +1132,8 @@ static void DrawP2PSettingsScreen(NuvioGraphics &g,const NuvioState &state,bool 
     DrawStatusLine(g,638);
     DrawControllerFooter(g,110,681,NuvioTranslate("Up/Down: Choose    A: Toggle/Clear    B: Back"));
 }
+
+#include "NuvioPerformanceUI.inc"
 
 // ============ PLUGINS SCREEN ============
 static void DrawAddonsScreen(NuvioGraphics &g, const NuvioState &state, bool online) {
@@ -1335,7 +1340,6 @@ static bool FindDownloaded(const std::string &key,std::string &path) {
 }
 struct LocalDownload {std::string path,title;};
 static std::vector<LocalDownload> g_localDownloads;
-static bool g_localPlaying=false;
 static void ScanDownloads(const std::string &dir,int depth) {
     WIN32_FIND_DATAA fd;
     HANDLE h=FindFirstFileA((dir+"\\*").c_str(),&fd);
@@ -1509,7 +1513,7 @@ static void DrawScreen(NuvioGraphics &g, const NuvioState &state,
     g.Begin();
 
     if(state.screen==NUVIO_SCREEN_PLAYER&&g_player) {
-        g_player->Update();
+        g_player->Update();UpdatePerformanceReport();
         // A decoder/demuxer failure gets a visible error view, not a black frame.
         if(g_player->Failed()) {
             const std::string &reason=g_player->Error();
@@ -1572,6 +1576,7 @@ static void DrawScreen(NuvioGraphics &g, const NuvioState &state,
             DrawControllerFooter(g,40,678,g_player->IsPaused()?NuvioTranslate("A: Resume    B: Back"):NuvioTranslate("A: Pause    B: Back"));
             g.Text(1000,682,16,NuvioTranslate("Left/Right: 10s"),Color(255,255,255,153));
         }
+        DrawBenchmarkOverlay(g);
         g.End();return;
     }
     switch (state.screen) {
@@ -1606,6 +1611,7 @@ static void DrawScreen(NuvioGraphics &g, const NuvioState &state,
             break;
         case NUVIO_SCREEN_ACCOUNT:        DrawAccountScreen(g,state); break;
         case NUVIO_SCREEN_P2P_SETTINGS:   DrawP2PSettingsScreen(g, state, online); break;
+        case NUVIO_SCREEN_PERFORMANCE: DrawPerformanceScreen(g,state);break;
         case NUVIO_SCREEN_SOURCES:        DrawSourcesScreen(g); break;
         case NUVIO_SCREEN_ADDONS:         DrawAddonsScreen(g, state, online); break;
         case NUVIO_SCREEN_ADD_ADDON:      DrawAddAddonScreen(g, state); break;
@@ -1756,7 +1762,7 @@ static void ScheduleArtwork(NuvioGraphics &gui,const NuvioState &app,const Nuvio
         g_previewFocusIndex=focused;g_previewFocusAt=GetTickCount();g_previewIndex=-1;
         std::memset(&g_preview,0,sizeof(g_preview));gui.ClearBackdrop();
     }
-    if(app.screen==NUVIO_SCREEN_HOME&&FeaturedRail(catalog,app.selectedRow)&&focused>=0) {
+    if(!NuvioPerformance::Current().lightUI&&app.screen==NUVIO_SCREEN_HOME&&FeaturedRail(catalog,app.selectedRow)&&focused>=0) {
         if(g_previewIndex!=focused&&ArtworkRetry(2,focused)) {
             std::sprintf(path,"/preview/%s.tsv",catalog.items[focused].imdbId);BeginRenderRequest(2,focused,path,4096);return;
         }
@@ -1899,23 +1905,15 @@ static bool InstallAddon(const char *ip, const char *url) {
 }
 
 // ============ MAIN ============
-// Opens errores.txt next to the .xex (falls back to D:\ and the current folder).
-// Everything written with Log::Write - player, HTTP, TLS, torrent - lands here, so a
-// failed video can be diagnosed on the console without external tools.
+// Unified, append-only report next to the XEX; no mirror files.
 static void OpenErrorLog() {
-    static const char *const kLogPaths[] = {"game:\\errores.txt","D:\\errores.txt","errores.txt"};
+    const char *paths[]={"game:\\log.txt","D:\\log.txt","log.txt"};
     for(int i=0;i<3;++i) {
-        std::FILE *probe=std::fopen(kLogPaths[i],"w");
-        if(!probe)continue;
-        std::fclose(probe);
-        Log::Open(kLogPaths[i]);
-        Log::Write("NUVIO Xbox UI8.6 - 02.12.2026 | log: %s",kLogPaths[i]);
-        // Extra copies so the log can be pulled with a pen drive or from the hard disk.
-        static const char *const kMirrors[]={"usb0:\\errores.txt","usb:\\errores.txt","hdd:\\errores.txt","hdd1:\\errores.txt","e:\\errores.txt"};
-        for(int m=0;m<5;++m)
-            if(Log::AddMirror(kMirrors[m]))Log::Write("log copy: %s",kMirrors[m]);
-        return;
+        Log::Open(paths[i]);if(Log::Healthy()||Log::Full())break;
     }
+    SYSTEMTIME utc;GetSystemTime(&utc);
+    Log::Write("[APP SESSION] UI8.9 addon benchmark %04u-%02u-%02uT%02u:%02u:%02uZ; unified log.txt",
+        utc.wYear,utc.wMonth,utc.wDay,utc.wHour,utc.wMinute,utc.wSecond);
 }
 
 int main() {
@@ -1925,6 +1923,7 @@ int main() {
     NuvioProfilesLoad(&app, kProfilesFile);
     NuvioLanguageLoad(kUiConfigFile);
     LoadP2PSettings();
+    NuvioPerformance::Load(kPerformanceFile,NuvioPerformance::Current());
     NuvioAddonsLoadDefaults(&g_addons);
     g_catalog.count = 0;
     g_catalog.isDemo = false;
@@ -2102,6 +2101,7 @@ int main() {
             }
             break;
         case NUVIO_SCREEN_PLAYER:
+            if(g_addonBenchmark){if(pressed)g_playerInputAt=GetTickCount();TickAddonBenchmark(app,bB);break;}
             if(pressed)g_playerInputAt=GetTickCount();
 
             if(!g_player) { // never dereference a released player
@@ -2109,6 +2109,7 @@ int main() {
                 break;
             }
             if(g_player->Failed()) {
+                EndPlaybackReport("failed");
                 if(bA||bB||bStart) {
                     Log::Write("Player error shown to user: %s",g_player->Error().c_str());
                     if(!g_localPlaying&&g_sourceCursor>=0&&g_sourceCursor<g_sourceCount) {
@@ -2132,12 +2133,48 @@ int main() {
                 if(bRight)g_player->SeekRelative(10);
             }
             if(bB||!g_player->IsActive()) {
+                EndPlaybackReport(bB?"user-stop":"completed");
                 if(!g_localPlaying&&!NuvioNativeSaveProgress(g_player->Position(),g_player->Duration()))SetStatus(NuvioNativeLastError());
                 if(!g_localPlaying)g_watchDirty=true;
                 delete g_player;g_player=NULL;g_playingTorrent=false;g_playerReadyAt=0;
                 app.screen=g_localPlaying?NUVIO_SCREEN_LIBRARY:NUVIO_SCREEN_SOURCES;g_localPlaying=false;
             }
             break;
+
+        case NUVIO_SCREEN_PERFORMANCE: {
+            NuvioDiagnostics::Poll();
+            if(NuvioDiagnostics::TakeAutoExport())ExportCompleteReport();
+            std::vector<std::string> diagnosticUrls;
+            if(NuvioDiagnostics::TakeAddonPlayback(diagnosticUrls)){StartAddonBenchmark(app,gui,device,diagnosticUrls,bB);break;}
+            if(NuvioDiagnostics::Running()) {
+                if(bB){NuvioDiagnostics::Cancel();SetStatus(NuvioTranslate("Cancelling tests; waiting for cleanup..."));}
+                break;
+            }
+            if(app.selectedColumn==5&&(bA||bLeft||bRight)&&app.selectedRow>0) {
+                if(app.selectedRow==1&&bA) {
+                    if(!NuvioDiagnostics::Start(networkReady,device!=NULL))SetStatus(NuvioTranslate("Could not start diagnostics."));
+                    else SetStatus(NuvioTranslate("Running all available tests. Results go to log.txt."));
+                } else if(app.selectedRow==2&&bA)ExportCompleteReport();
+                break;
+            }
+            if(bB){NuvioBack(&app);break;}
+            if(pressed&(XINPUT_GAMEPAD_LEFT_SHOULDER|XINPUT_GAMEPAD_RIGHT_SHOULDER)) {
+                app.selectedColumn=(app.selectedColumn+6+((pressed&XINPUT_GAMEPAD_LEFT_SHOULDER)?-1:1))%6;
+                app.selectedRow=0;
+            }
+            if(bUp&&app.selectedRow>0)--app.selectedRow;
+            if(bDown&&app.selectedRow+1<NuvioPerformance::RowCount(app.selectedColumn))++app.selectedRow;
+            if(bA||bLeft||bRight) {
+                NuvioPerformance::Options old=NuvioPerformance::Current();
+                if(NuvioPerformance::Adjust(NuvioPerformance::Current(),app.selectedColumn,app.selectedRow,bLeft?-1:1)) {
+                    if(!NuvioPerformance::Save(kPerformanceFile,NuvioPerformance::Current())) {
+                        NuvioPerformance::Current()=old;SetStatus(NuvioTranslate("Could not save performance settings."));
+                    } else SetStatus(NuvioTranslate("Settings saved. Apply to the next video."));
+                } else SetStatus(NuvioTranslate("Read-only status; this feature cannot be changed."));
+            }
+            break;
+
+        }
 
         case NUVIO_SCREEN_P2P_SETTINGS:
             if(bUp&&app.selectedRow>0)--app.selectedRow;
@@ -2376,7 +2413,7 @@ int main() {
                                 source.url.find("://")==std::string::npos?"local-file":"http",
                                 source.prepareBody.empty()?0:1,source.headers.empty()?0:1);
                             double resume=NuvioNativeBeginWatching(g_sourceId,g_sourceEpisode);
-                            g_player->Open(urls,labels,source.headers,resume,0,0,source.prepareBody);
+                            ResetBenchmark();g_player->Open(urls,labels,source.headers,resume,0,0,source.prepareBody);
                             app.screen=NUVIO_SCREEN_PLAYER;g_playerInputAt=GetTickCount();g_playerReadyAt=0;
                         }
                     }
@@ -2448,7 +2485,7 @@ int main() {
                             std::vector<std::wstring> labels;labels.push_back(L"Local video");
                             g_playerTitle=d.title;g_playingTorrent=false;g_localPlaying=true;
                             gui.ClearPosters();gui.ClearBackdrop();
-                            g_player->Open(urls,labels,"",0,0,0,"");
+                            ResetBenchmark();g_player->Open(urls,labels,"",0,0,0,"");
                             app.screen=NUVIO_SCREEN_PLAYER;g_playerInputAt=GetTickCount();g_playerReadyAt=0;
                         } else SetStatus("Could not start local player.");
                     }
@@ -2553,7 +2590,7 @@ int main() {
 
         if(app.screen==NUVIO_SCREEN_SOURCES&&!g_episodePicker&&!g_artThread&&!g_catalogLoading)
             for(int k=0;k<g_sourceCount;++k)if(!g_sourceTransport[k])SourceTransport(k);
-        if(app.screen==NUVIO_SCREEN_HOME&&FeaturedRail(g_catalog,app.selectedRow)&&!app.sidebarFocused&&
+        if(!NuvioPerformance::Current().lightUI&&app.screen==NUVIO_SCREEN_HOME&&FeaturedRail(g_catalog,app.selectedRow)&&!app.sidebarFocused&&
            !g_artThread&&!g_catalogLoading&&GetTickCount()-g_heroAdvanceAt>12000&&GetTickCount()-g_lastInputAt>12000) {
             app.selectedColumn=(app.selectedColumn+1)%g_catalog.rails[app.selectedRow].count;
             g_heroAdvanceAt=GetTickCount();
@@ -2570,7 +2607,9 @@ int main() {
     if(g_artThread){WaitForSingleObject(g_artThread,INFINITE);CloseHandle(g_artThread);}
     NuvioHttpFree(&g_artReply);
     NuvioHttpFree(&g_catalogReply); NuvioHttpFree(&g_addonReply);
-    if(g_player){if(!g_localPlaying&&!g_player->Failed())NuvioNativeSaveProgress(g_player->Position(),g_player->Duration());delete g_player;g_player=NULL;}
+    if(g_addonBenchmark)FinishAddonBenchmark(app,false,true,"app exit during movie test");
+    if(g_player){EndPlaybackReport("app-exit");if(!g_localPlaying&&!g_player->Failed())NuvioNativeSaveProgress(g_player->Position(),g_player->Duration());delete g_player;g_player=NULL;}
+    NuvioDiagnostics::Shutdown();
     NuvioNetworkShutdown();
     gui.Shutdown();
     device->Release();

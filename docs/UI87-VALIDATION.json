@@ -1,0 +1,32 @@
+{
+  "development_marker": "Xbox UI8.7 - Performance Update",
+  "package": "v1.1.0-preview.1",
+  "physical_console_validation": "pending",
+  "source_baseline": "d5c0fdada2bf1e508f2176c20e03594e2f810565",
+  "tests": {
+    "performance_policy_persistence_estimates_navigation": "pass",
+    "core": "pass",
+    "cloud_including_480p_filter": "pass",
+    "torrent_unit": "pass",
+    "torrent_integration": "pass: standard, multi-file, 8 MiB pieces, split metadata, rejection, corruption, seek and abort",
+    "buffer_policy_regression": "pass",
+    "xbox_release": "pass",
+    "opcode_audit": {
+      "instruction_words": 2040064,
+      "forbidden_hits": 0
+    }
+  },
+  "artifact": {
+    "path": "VisualStudio2010/Release/NUVIO.xex",
+    "size_bytes": 10792960,
+    "sha256": "dfc7b057bad4ff01de02fff4f71e53282565be0dc3b76ab416a3d79a71b58daf",
+    "xex_header": "XEX2"
+  },
+  "limitations": [
+    "Physical console not tested",
+    "One data peer; configured peers control parallel connection attempts",
+    "CPU decode up to 720p; no GPU decoder or native 1080p",
+    "Adaptive buffering is partial; memory reserve enforced at source open",
+    "Benchmark uses live video, not a synthetic decoder run"
+  ]
+}

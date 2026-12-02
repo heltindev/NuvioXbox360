@@ -1,0 +1,33 @@
+{
+  "development_marker": "Xbox UI8.9 - Addon benchmark",
+  "published_release": false,
+  "source_baseline": "1b7c02b3a6ec8f8f253b2f110b0ae91dba0b66c6",
+  "tests": {
+    "addon_probe": "pass: official manifest identity, Sintel filtering, resolution/codec bounds, zero file index, trackers, malformed responses",
+    "runner": "pass with decoder/HTTP mocks: addon handoff, no early completion, finish callback, automatic export, offline, manifest failure, empty sources, cancellation and cleanup",
+    "live_pc_metadata": "pass: public Torrentio manifest and Sintel source request; 33 results, explicit 720p H264/AAC MP4 candidate; no movie download or console playback claimed",
+    "xbox_release": "pass: VS2010/XDK Release; output XEX matches copied artifact; linked PE marker checked",
+    "opcode_audit": {
+      "instruction_words": 2049792,
+      "forbidden_hits": 0
+    }
+  },
+  "artifact": {
+    "path": "VisualStudio2010/Release/NUVIO.xex",
+    "size_bytes": 10956800,
+    "sha256": "400f4631286a185c260cf6853e0b4a9d1d17fbf546fe88731ea080d505ada8c5",
+    "xex_header": "XEX2"
+  },
+  "runtime_test": {
+    "movie": "Sintel (2010)",
+    "imdb_id": "tt1727587",
+    "addon": "Torrentio public endpoint, no account installation",
+    "sample_nonbuffering_seconds": 60,
+    "wall_deadline_seconds": 180,
+    "minimum_presented_frames": 100,
+    "minimum_media_seconds": 55,
+    "automatic_report": "log.txt after success, failure or cancellation",
+    "history_writes": false
+  },
+  "physical_console_validation": "pending: execute addon movie sample and inspect automatic log.txt report; peer availability is not guaranteed"
+}
