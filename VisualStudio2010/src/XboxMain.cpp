@@ -1079,7 +1079,7 @@ static void DrawSettingsScreen(NuvioGraphics &g, const NuvioState &state, bool o
     g.Logo(740,435,26);
     g.Text(772,436,23,"NUVIO",TEXT_WHITE);
     g.Text(665,481,15,NuvioTranslate("Nuvio for Xbox 360"),TEXT_DIM);
-    g.Text(655,506,14,"Xbox UI8.8 - Diagnostics",TEXT_DIM);
+    g.Text(655,506,14,"Xbox UI8.9 - Addon benchmark",TEXT_DIM);
     DrawStatusLine(g,645);
     DrawControllerFooter(g,328,685,NuvioTranslate("A: Open    B: Back    Y: Account"));
 }
@@ -1912,7 +1912,7 @@ static void OpenErrorLog() {
         Log::Open(paths[i]);if(Log::Healthy()||Log::Full())break;
     }
     SYSTEMTIME utc;GetSystemTime(&utc);
-    Log::Write("[APP SESSION] UI8.8 diagnostics %04u-%02u-%02uT%02u:%02u:%02uZ; unified log.txt",
+    Log::Write("[APP SESSION] UI8.9 addon benchmark %04u-%02u-%02uT%02u:%02u:%02uZ; unified log.txt",
         utc.wYear,utc.wMonth,utc.wDay,utc.wHour,utc.wMinute,utc.wSecond);
 }
 
@@ -2101,6 +2101,7 @@ int main() {
             }
             break;
         case NUVIO_SCREEN_PLAYER:
+            if(g_addonBenchmark){if(pressed)g_playerInputAt=GetTickCount();TickAddonBenchmark(app,bB);break;}
             if(pressed)g_playerInputAt=GetTickCount();
 
             if(!g_player) { // never dereference a released player
@@ -2140,8 +2141,11 @@ int main() {
             }
             break;
 
-        case NUVIO_SCREEN_PERFORMANCE:
+        case NUVIO_SCREEN_PERFORMANCE: {
             NuvioDiagnostics::Poll();
+            if(NuvioDiagnostics::TakeAutoExport())ExportCompleteReport();
+            std::vector<std::string> diagnosticUrls;
+            if(NuvioDiagnostics::TakeAddonPlayback(diagnosticUrls)){StartAddonBenchmark(app,gui,device,diagnosticUrls,bB);break;}
             if(NuvioDiagnostics::Running()) {
                 if(bB){NuvioDiagnostics::Cancel();SetStatus(NuvioTranslate("Cancelling tests; waiting for cleanup..."));}
                 break;
@@ -2169,6 +2173,8 @@ int main() {
                 } else SetStatus(NuvioTranslate("Read-only status; this feature cannot be changed."));
             }
             break;
+
+        }
 
         case NUVIO_SCREEN_P2P_SETTINGS:
             if(bUp&&app.selectedRow>0)--app.selectedRow;
@@ -2601,6 +2607,7 @@ int main() {
     if(g_artThread){WaitForSingleObject(g_artThread,INFINITE);CloseHandle(g_artThread);}
     NuvioHttpFree(&g_artReply);
     NuvioHttpFree(&g_catalogReply); NuvioHttpFree(&g_addonReply);
+    if(g_addonBenchmark)FinishAddonBenchmark(app,false,true,"app exit during movie test");
     if(g_player){EndPlaybackReport("app-exit");if(!g_localPlaying&&!g_player->Failed())NuvioNativeSaveProgress(g_player->Position(),g_player->Duration());delete g_player;g_player=NULL;}
     NuvioDiagnostics::Shutdown();
     NuvioNetworkShutdown();

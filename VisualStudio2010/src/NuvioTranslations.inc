@@ -334,3 +334,6 @@
 {"Running all available tests. Results go to log.txt.","Executando todos os testes disponiveis. Resultados em log.txt."},
 
 {"Tests cancelled. Partial report is in log.txt.","Testes cancelados. Relatorio parcial em log.txt."},
+
+{"Automatic movie test: 60 seconds. B cancels. Log exports automatically.","Teste automatico: 60 segundos. B cancela. Log exportado automaticamente."},
+{"One button runs local checks, then tests Sintel through Torrentio. The complete log exports automatically.","Um botao faz os testes locais e abre Sintel pelo Torrentio. O relatorio completo e exportado automaticamente."},

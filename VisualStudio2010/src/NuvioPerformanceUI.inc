@@ -77,6 +77,8 @@ static void ExportCompleteReport() {
     SetStatus(NuvioTranslate(Log::Full()?"log.txt is full. Copy it before starting a new log.":
         Log::Healthy()?"Complete report saved in log.txt beside NUVIO.xex.":"Could not write log.txt. Check free space and folder permissions."));
 }
+#include "NuvioAddonPlaybackUI.inc"
+
 static const char *PerformanceProfile(int p) {
     const char *names[]={"Economy","Balanced","Performance","Experimental"};
     return NuvioTranslate(names[p>=0&&p<4?p:1]);
@@ -154,14 +156,14 @@ static void DrawPerformanceScreen(NuvioGraphics &g,const NuvioState &state) {
         g.RoundedRect(110,350,646,246,14,BG_CARD);
         g.Text(128,368,20,NuvioTranslate("Unified diagnostic report"),TEXT_WHITE,610);
         char progress[120];
-        if(NuvioDiagnostics::Running())std::sprintf(progress,"%s %d/8 | PASS %d | FAIL %d | SKIP %d",
-            NuvioTranslate("Stage"),NuvioDiagnostics::Stage()>8?8:NuvioDiagnostics::Stage(),
+        if(NuvioDiagnostics::Running())std::sprintf(progress,"%s %d/9 | PASS %d | FAIL %d | SKIP %d",
+            NuvioTranslate("Stage"),NuvioDiagnostics::Stage()>9?9:NuvioDiagnostics::Stage(),
             NuvioDiagnostics::Passed(),NuvioDiagnostics::Failed(),NuvioDiagnostics::Skipped());
         else std::sprintf(progress,"PASS %d | FAIL %d | SKIP %d",NuvioDiagnostics::Passed(),NuvioDiagnostics::Failed(),NuvioDiagnostics::Skipped());
         g.Text(128,405,17,progress,TEXT_WHITE,610);
         const char *status=NuvioDiagnostics::Running()?"Tests running. B cancels; results are written as they finish.":
             NuvioDiagnostics::WasCancelled()?"Tests cancelled. Partial report is in log.txt.":
-            NuvioDiagnostics::HasResults()?"Tests finished. The full report is in log.txt.":"One button tests policies, RAM, storage, torrent parsing, H.264/AAC and HTTPS.";
+            NuvioDiagnostics::HasResults()?"Tests finished. The full report is in log.txt.":"One button runs local checks, then tests Sintel through Torrentio. The complete log exports automatically.";
         PerformanceWrap(g,128,444,16,NuvioTranslate(status),TEXT_MUTED,606,3);
         g.Text(128,521,17,Log::Path(),TEXT_WHITE,610);
         PerformanceWrap(g,128,550,14,NuvioTranslate(Log::Full()?"log.txt is full. Copy it before starting a new log.":
@@ -215,8 +217,9 @@ static void DrawPerformanceScreen(NuvioGraphics &g,const NuvioState &state) {
     DrawControllerFooter(g,110,687,NuvioTranslate("Up/Down: Choose   Left/Right or A: Change   LB/RB: Section   B: Back"));
 }
 static void DrawBenchmarkOverlay(NuvioGraphics &g) {
-    if(!NuvioPerformance::Current().benchmark||!g_benchmark.valid)return;
+    if((!NuvioPerformance::Current().benchmark&&!g_addonBenchmark)||!g_benchmark.valid)return;
     char line[180];
+    if(g_addonBenchmark){g.Text(40,183,16,"Sintel | Blender Foundation / durian.blender.org | CC BY 3.0",TEXT_WHITE,1180);g.Text(40,205,16,NuvioTranslate("Automatic movie test: 60 seconds. B cancels. Log exports automatically."),TEXT_WHITE,1180);}
     g.RoundedRect(30,105,700,65,10,Color(12,12,12,220));
     std::sprintf(line,"FPS %.1f | decode %.1f | %s %ld | RAM %lu MiB",g_benchmark.fps,g_benchmark.decodeFps,NuvioTranslate("Dropped frames"),g_benchmark.dropped,g_benchmark.freeMiB);
     g.Text(45,116,17,line,TEXT_WHITE,670);

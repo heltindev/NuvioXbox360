@@ -11,11 +11,18 @@
 #include "../ThirdParty/x360-homebrew-libs/log/Log.h"
 #include "ffglue.h"
 #include "Http.h"
-static bool decoderFail=false;
+static bool decoderFail=false,manifestFail=false,emptySources=false;
 struct FgMedia {int packet,width,height;};
 struct FgPacket {int type;};
 namespace Http {
-Response Request(const char*,const std::string&,const std::string&,const std::string&,unsigned long){Response r;r.status=200;r.body="{}";return r;}
+Response Request(const char*,const std::string &url,const std::string&,const std::string&,unsigned long){
+    Response r;r.status=200;r.body="{}";
+    if(url.find("torrentio.strem.fun/manifest")!=std::string::npos)r.body="{\"id\":\"com.stremio.torrentio.addon\",\"name\":\"Torrentio\"}";
+    if(url.find("torrentio.strem.fun/stream")!=std::string::npos)r.body="{\"streams\":[{\"name\":\"Torrentio 720p\",\"title\":\"Sintel 720p x264 AAC\",\"infoHash\":\"0123456789012345678901234567890123456789\",\"fileIdx\":0}]}";
+    if(manifestFail&&url.find("torrentio.strem.fun/manifest")!=std::string::npos){r.status=503;r.body="{}";}
+    if(emptySources&&url.find("torrentio.strem.fun/stream")!=std::string::npos)r.body="{\"streams\":[]}";
+    return r;
+}
 }
 bool NuvioTorrent::SelfTest(std::string &detail){detail="runner mock only; real self-test covered by torrent tests";return true;}
 extern "C" {
@@ -47,7 +54,24 @@ static std::string Read() {
 int main() {
     std::remove("diagnostic-runner-test.txt");Log::Open("diagnostic-runner-test.txt");
     assert(NuvioDiagnostics::Start(false,true));assert(!NuvioDiagnostics::Start(false,true));Wait();
-    assert(NuvioDiagnostics::Passed()==7&&NuvioDiagnostics::Failed()==0&&NuvioDiagnostics::Skipped()==5);
+    assert(NuvioDiagnostics::Passed()==7&&NuvioDiagnostics::Failed()==0&&NuvioDiagnostics::Skipped()==6);
+    assert(NuvioDiagnostics::TakeAutoExport());assert(!NuvioDiagnostics::TakeAutoExport());
+    WSADATA wsa;assert(WSAStartup(MAKEWORD(2,2),&wsa)==0);
+    assert(NuvioDiagnostics::Start(true,true));
+    std::vector<std::string> urls;DWORD deadline=GetTickCount()+10000;
+    while(!NuvioDiagnostics::TakeAddonPlayback(urls)){assert((LONG)(deadline-GetTickCount())>0);Sleep(1);}
+    assert(urls.size()==1&&urls[0].find("&so=0")!=std::string::npos);
+    assert(NuvioDiagnostics::Running()&&!NuvioDiagnostics::HasResults()&&!NuvioDiagnostics::TakeAutoExport());
+    NuvioDiagnostics::FinishAddonPlayback(true,false,"mocked 60 second player result");
+    assert(!NuvioDiagnostics::Running()&&NuvioDiagnostics::HasResults()&&NuvioDiagnostics::Passed()==12&&NuvioDiagnostics::Failed()==0);
+    assert(NuvioDiagnostics::TakeAutoExport());
+    manifestFail=true;assert(NuvioDiagnostics::Start(true,true));Wait();
+    assert(NuvioDiagnostics::Failed()==1&&NuvioDiagnostics::TakeAutoExport());
+    assert(!NuvioDiagnostics::TakeAddonPlayback(urls));
+    manifestFail=false;emptySources=true;assert(NuvioDiagnostics::Start(true,true));Wait();
+    assert(NuvioDiagnostics::Failed()==1&&NuvioDiagnostics::TakeAutoExport());
+    assert(!NuvioDiagnostics::TakeAddonPlayback(urls));emptySources=false;
+    WSACleanup();
     decoderFail=true;assert(NuvioDiagnostics::Start(false,true));Wait();
     assert(NuvioDiagnostics::Passed()==5&&NuvioDiagnostics::Failed()==2);
     assert(NuvioDiagnostics::Start(false,true));NuvioDiagnostics::Cancel();Wait();assert(NuvioDiagnostics::WasCancelled());

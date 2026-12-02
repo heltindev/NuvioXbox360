@@ -15,6 +15,7 @@
 #include "NuvioDiagnosticClips.h"
 #include "NuvioTorrent.h"
 #include "NuvioPerformance.h"
+#include "NuvioAddonProbe.h"
 #include "Log.h"
 #include "Http.h"
 #include "ffglue.h"
@@ -22,6 +23,9 @@ namespace {
     HANDLE thread=NULL;
     volatile LONG running=0,cancelled=0,stage=0,passed=0,failed=0,skipped=0,hasResults=0;
     bool network=false,graphics=false;
+    volatile LONG playbackPending=0,playbackActive=0,autoExport=0;
+    std::vector<std::string> addonUrls;
+    DWORD suiteBegan=0;
     NuvioPerformance::Options options;
     void Result(const char *name,int result) {
         if(result>0)InterlockedIncrement(&passed);else if(result==0)InterlockedIncrement(&failed);else InterlockedIncrement(&skipped);
@@ -105,9 +109,34 @@ namespace {
         std::remove(cfg);
         return ok&&loaded&&restored.cacheMiB==options.cacheMiB&&restored.maxHeight==options.maxHeight&&restored.bufferSeconds==options.bufferSeconds;
     }
+    void Complete() {
+        Log::Write("[TEST SUITE END] pass=%ld fail=%ld skip=%ld cancelled=%ld elapsed_ms=%lu; report auto-exported to log.txt",
+            passed,failed,skipped,cancelled,GetTickCount()-suiteBegan);
+        NuvioDiagnostics::ExportSummary();
+        InterlockedExchange(&autoExport,1);InterlockedExchange(&hasResults,1);
+    }
+    void ProbeAddon() {
+        const char *headers="User-Agent: Mozilla/5.0 NuvioXbox360/diagnostic\r\nAccept: application/json\r\n";
+        DWORD t=GetTickCount();
+        Http::Response manifest=Http::Get("https://torrentio.strem.fun/manifest.json",headers,10000);
+        const bool valid=manifest.status==200&&NuvioAddonProbe::Manifest(manifest.body);
+        Log::Write("[ADDON TEST] Torrentio manifest HTTP=%d bytes=%u valid=%d elapsed_ms=%lu",manifest.status,(unsigned)manifest.body.size(),valid?1:0,GetTickCount()-t);
+        Result("Torrentio public manifest",valid?1:0);
+        if(!valid||cancelled)return;
+        t=GetTickCount();
+        Http::Response streams=Http::Get("https://torrentio.strem.fun/stream/movie/tt1727587.json",headers,10000);
+        int returned=0,compatible=0;
+        bool parsed=streams.status==200&&NuvioAddonProbe::Select(streams.body,options,addonUrls,returned,compatible);
+        Log::Write("[ADDON MOVIE] Sintel (2010), IMDb tt1727587; Blender Foundation / durian.blender.org, CC BY 3.0");
+        Log::Write("[ADDON SOURCES] HTTP=%d parsed=%d returned=%d compatible=%d selected=%u max_height=%d elapsed_ms=%lu",
+            streams.status,parsed?1:0,returned,compatible,(unsigned)addonUrls.size(),options.maxHeight,GetTickCount()-t);
+        Result("Torrentio Sintel compatible source lookup",parsed&&!addonUrls.empty()?1:0);
+        if(!cancelled&&!addonUrls.empty())InterlockedExchange(&playbackPending,1);
+        else addonUrls.clear();
+    }
     DWORD WINAPI Run(LPVOID) {
-        const DWORD began=GetTickCount();
-        Log::Write("[TEST SUITE BEGIN] UI8.8 diagnostics; embedded synthetic 480p/720p H.264 + AAC, no personal video required");
+        const DWORD began=GetTickCount();suiteBegan=began;
+        Log::Write("[TEST SUITE BEGIN] UI8.9 addon diagnostics; embedded synthetic 480p/720p H.264 + AAC, no personal video required");
         MEMORYSTATUS mem;GlobalMemoryStatus(&mem);
         Log::Write("[SYSTEM] total_ram=%lu free_ram=%lu bytes; GPU render device=%d network_stack=%d",mem.dwTotalPhys,mem.dwAvailPhys,graphics?1:0,network?1:0);
         Log::Write("[CONFIG] profile=%d automatic=%d max_height=%d peer_attempts=%d cache_mib=%d target_s=%d trackers=%d dht=%d pex=%d light=%d",
@@ -141,25 +170,31 @@ namespace {
                 Result("public catalog HTTPS/TLS request (includes DNS)",r.status==200&&!r.body.empty()?1:0);}
             else Result("public catalog HTTPS/DNS/TLS: offline",-1);
         }
+        InterlockedExchange(&stage,9);
+        if(!cancelled) {
+            if(network)ProbeAddon();else Result("Torrentio Sintel playback: network stack unavailable",-1);
+        }
+        if(cancelled){addonUrls.clear();InterlockedExchange(&playbackPending,0);}
         Result("GPU render device present (not a GPU decode test)",graphics?1:0);
-        Result("real swarm/provider throughput, seek, A/V sync, subtitles and long playback: use a selected video",-1);
+        Result("full-film A/V sync, subtitles and long playback need observation; automatic movie sample is separate",-1);
         Result("speaker/output validation requires listening during playback",-1);
         Result("GPU decoder, native 1080p, multi-peer transfer and uTP are not implemented",-1);
         if(cancelled)Result("remaining stages cancelled; no complete-suite claim",-1);
-        Log::Write("[TEST SUITE END] pass=%ld fail=%ld skip=%ld cancelled=%ld elapsed_ms=%lu; detailed report remains in log.txt",passed,failed,skipped,cancelled,GetTickCount()-began);
-        InterlockedExchange(&hasResults,1);InterlockedExchange(&stage,9);InterlockedExchange(&running,0);
+        if(playbackPending)Log::Write("[ADDON PLAYBACK QUEUED] waiting for render thread; 60 playback seconds, 180 second wall deadline; B cancels");
+        else Complete();
+        InterlockedExchange(&running,0);
         return 0;
     }
 }
 bool NuvioDiagnostics::Start(bool n,bool g) {
-    Poll();if(thread||running)return false;
+    Poll();if(thread||running||playbackPending||playbackActive)return false;
     options=NuvioPerformance::Current();network=n;graphics=g;
-    cancelled=stage=passed=failed=skipped=hasResults=0;running=1;
+    cancelled=stage=passed=failed=skipped=hasResults=0;playbackPending=playbackActive=autoExport=0;addonUrls.clear();running=1;
     thread=CreateThread(NULL,0,Run,NULL,0,NULL);
     if(!thread){running=0;Log::Write("[TEST SUITE] FAIL: worker creation");return false;}return true;
 }
 void NuvioDiagnostics::Poll(){if(thread&&WaitForSingleObject(thread,0)==WAIT_OBJECT_0){CloseHandle(thread);thread=NULL;}}
-bool NuvioDiagnostics::Running(){return running!=0;}
+bool NuvioDiagnostics::Running(){return running!=0||playbackActive!=0;}
 int NuvioDiagnostics::Stage(){return (int)stage;}
 int NuvioDiagnostics::Passed(){return (int)passed;}
 int NuvioDiagnostics::Failed(){return (int)failed;}
@@ -167,10 +202,27 @@ int NuvioDiagnostics::Skipped(){return (int)skipped;}
 bool NuvioDiagnostics::HasResults(){return hasResults!=0;}
 bool NuvioDiagnostics::WasCancelled(){return hasResults!=0&&cancelled!=0;}
 void NuvioDiagnostics::Cancel(){InterlockedExchange(&cancelled,1);}
-void NuvioDiagnostics::Shutdown(){Cancel();if(thread){WaitForSingleObject(thread,INFINITE);CloseHandle(thread);thread=NULL;}}
+void NuvioDiagnostics::Shutdown(){
+    Cancel();if(thread){WaitForSingleObject(thread,INFINITE);CloseHandle(thread);thread=NULL;}
+    if(playbackPending||playbackActive){playbackPending=playbackActive=0;addonUrls.clear();Result("Sintel playback cancelled by app exit",-1);Complete();}
+}
 void NuvioDiagnostics::ExportSummary() {
     const NuvioPerformance::Options &o=NuvioPerformance::Current();
     Log::Write("[EXPORT] unified report checkpoint; tests_pass=%ld fail=%ld skip=%ld running=%ld stage=%ld",passed,failed,skipped,running,stage);
     Log::Write("[EXPORT CONFIG] profile=%d automatic=%d height=%d cache_mib=%d buffer_s=%d parallel_attempts=%d trackers=%d dht=%d pex=%d",
         o.profile,o.automatic,o.maxHeight,o.cacheMiB,o.bufferSeconds,o.connections,o.trackers,o.dht,o.pex);
 }
+
+bool NuvioDiagnostics::TakeAddonPlayback(std::vector<std::string> &urls) {
+    Poll();if(thread||running||!playbackPending||playbackActive)return false;
+    urls=addonUrls;addonUrls.clear();InterlockedExchange(&playbackPending,0);
+    InterlockedExchange(&playbackActive,1);InterlockedExchange(&stage,10);return true;
+}
+void NuvioDiagnostics::FinishAddonPlayback(bool success,bool wasCancelled,const char *reason) {
+    if(!playbackActive)return;
+    if(wasCancelled)InterlockedExchange(&cancelled,1);
+    Log::Write("[ADDON PLAYBACK END] success=%d cancelled=%d reason=%s",success?1:0,wasCancelled?1:0,reason);
+    Result("Torrentio Sintel real player sample",wasCancelled?-1:success?1:0);
+    InterlockedExchange(&playbackActive,0);Complete();
+}
+bool NuvioDiagnostics::TakeAutoExport(){return InterlockedExchange(&autoExport,0)!=0;}

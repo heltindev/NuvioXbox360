@@ -1,3 +1,10 @@
+## UI8.9: automatic Torrentio movie sample
+
+The one-button suite now also requests Sintel through the public Torrentio add-on
+and runs a 60-second real player sample if a compatible source exists. Full reports
+are exported automatically on success, failure or cancellation. No account add-on
+or watch history is changed. See [movie test flow and limits](TORRENTIO-BENCHMARK.md).
+
 # Unified diagnostics and log.txt — UI8.8 development build
 
 Open **Settings > Media > Performance & Streaming > Benchmark**:
@@ -36,7 +43,7 @@ Settings/navigation changes are held until cleanup, avoiding decoder/config race
 Results distinguish failed, passed and skipped checks. No missing technology is
 reported as passing. The complete report is automatically saved at suite end.
 
-Real add-on availability, DHT/PEX end-to-end discovery, swarm throughput, speaker
+The UI8.8-only suite below did not open real media; UI8.9 adds the sample above.\nDHT/PEX end-to-end discovery, full-film swarm stability, speaker
 output, A/V sync, subtitles, real-source seeking and long playback need selected
 media and/or human observation. These are explicitly SKIP in the automated suite.
 Unsupported GPU decode, native 1080p, multi-peer transfer and uTP remain SKIP.

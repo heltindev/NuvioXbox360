@@ -65,7 +65,7 @@ def main():
     files=list(source_files())
     xex=ROOT/'VisualStudio2010/Release/NUVIO.xex'
     assert xex.read_bytes()[:4]==b'XEX2'
-    report=json.loads((ROOT/'docs/UI88-VALIDATION.json').read_text())
+    report=json.loads((ROOT/'docs/UI89-VALIDATION.json').read_text())
     assert hashlib.sha256(xex.read_bytes()).hexdigest()==report['artifact']['sha256'], 'XEX differs from validated build'
     with zipfile.ZipFile(dist/f'NUVIO-{VERSION}-source.zip','w',zipfile.ZIP_DEFLATED,compresslevel=6) as archive:
         for file in files:
@@ -75,6 +75,7 @@ def main():
         for name in ['README.md','INSTALL-ON-XBOX.txt','docs/RELEASE_NOTES.md',
                      'docs/UI86-CHANGES.md','docs/PERFORMANCE-STREAMING.md','docs/UI87-VALIDATION.json',
                      'docs/DIAGNOSTICS-LOG.md','docs/UI88-VALIDATION.json','docs/DIAGNOSTIC-CLIPS.json',
+                     'docs/TORRENTIO-BENCHMARK.md','docs/UI89-VALIDATION.json',
                      'docs/UI85-HARDWARE-ACCEPTANCE.md','docs/UI86-VALIDATION.json',
                      'NOTICE.md','LICENSE']:
             archive.write(ROOT/name,'Nuvio/'+name)
