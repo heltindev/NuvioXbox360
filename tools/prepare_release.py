@@ -14,7 +14,7 @@ SOURCE_ROOTS = {'VisualStudio2010', 'tools', 'assets', 'docs'}
 SOURCE_FILES = {'.gitignore', 'README.md', 'ROADMAP.md', 'LICENSE', 'NOTICE.md', 'INSTALL-ON-XBOX.txt', 'nuvio.example.cfg'}
 BINARY_BUILD = {'.obj', '.lib', '.exe', '.dll', '.pdb', '.idb', '.ilk', '.xdb', '.tlog', '.pyc', '.log', '.xex'}
 PRIVATE_FILES = {'nuvio.cfg', 'nuvio_session.dat', 'nuvio_session.dat.tmp',
-                 'nuvio_home.cache', 'nuvio_search.cache', 'nuvio_last_torrent.meta', 'nuvio_ui.cfg', 'nuvio_ui.cfg.tmp', 'nuvio_p2p.cfg', 'nuvio_performance.cfg'}
+                 'nuvio_home.cache', 'nuvio_search.cache', 'nuvio_last_torrent.meta', 'nuvio_ui.cfg', 'nuvio_ui.cfg.tmp', 'nuvio_p2p.cfg', 'nuvio_performance.cfg', 'log.txt', 'nuvio_diagnostic.tmp', 'nuvio_diagnostic_cfg.tmp'}
 
 def source_files():
     for file in ROOT.rglob('*'):
@@ -65,7 +65,7 @@ def main():
     files=list(source_files())
     xex=ROOT/'VisualStudio2010/Release/NUVIO.xex'
     assert xex.read_bytes()[:4]==b'XEX2'
-    report=json.loads((ROOT/'docs/UI87-VALIDATION.json').read_text())
+    report=json.loads((ROOT/'docs/UI88-VALIDATION.json').read_text())
     assert hashlib.sha256(xex.read_bytes()).hexdigest()==report['artifact']['sha256'], 'XEX differs from validated build'
     with zipfile.ZipFile(dist/f'NUVIO-{VERSION}-source.zip','w',zipfile.ZIP_DEFLATED,compresslevel=6) as archive:
         for file in files:
@@ -74,6 +74,7 @@ def main():
         archive.write(xex,'Nuvio/NUVIO.xex')
         for name in ['README.md','INSTALL-ON-XBOX.txt','docs/RELEASE_NOTES.md',
                      'docs/UI86-CHANGES.md','docs/PERFORMANCE-STREAMING.md','docs/UI87-VALIDATION.json',
+                     'docs/DIAGNOSTICS-LOG.md','docs/UI88-VALIDATION.json','docs/DIAGNOSTIC-CLIPS.json',
                      'docs/UI85-HARDWARE-ACCEPTANCE.md','docs/UI86-VALIDATION.json',
                      'NOTICE.md','LICENSE']:
             archive.write(ROOT/name,'Nuvio/'+name)

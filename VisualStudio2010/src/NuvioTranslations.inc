@@ -315,3 +315,22 @@
 {"Video exceeds the selected resolution limit. Choose a lower-resolution source or change Performance settings.","Video acima do limite escolhido. Escolha outra fonte ou mude os ajustes de desempenho."},
 
 {"System RAM used","RAM do sistema em uso"},
+
+// Unified diagnostics and log export
+{"Run all available tests","Executar todos os testes"},
+{"Export complete report","Exportar relatorio completo"},
+{"Running...","Executando..."},
+{"Unified diagnostic report","Relatorio unificado de diagnostico"},
+{"Stage","Etapa"},
+{"Tests running. B cancels; results are written as they finish.","Testes em andamento. B cancela; resultados sao gravados a cada etapa."},
+{"Tests finished. The full report is in log.txt.","Testes finalizados. O relatorio completo esta em log.txt."},
+{"One button tests policies, RAM, storage, torrent parsing, H.264/AAC and HTTPS.","Um botao testa ajustes, RAM, armazenamento, torrent, H.264/AAC e HTTPS."},
+{"Copy log.txt from the Nuvio folder. No upload is performed.","Copie log.txt da pasta Nuvio. Nenhum envio e feito."},
+{"log.txt is full. Copy it before starting a new log.","log.txt esta cheio. Copie antes de iniciar um novo log."},
+{"Complete report saved in log.txt beside NUVIO.xex.","Relatorio completo salvo em log.txt ao lado do NUVIO.xex."},
+{"Could not write log.txt. Check free space and folder permissions.","Falha ao gravar log.txt. Confira o espaco e as permissoes da pasta."},
+{"Cancelling tests; waiting for cleanup...","Cancelando testes; aguardando finalizacao..."},
+{"Could not start diagnostics.","Nao foi possivel iniciar os testes."},
+{"Running all available tests. Results go to log.txt.","Executando todos os testes disponiveis. Resultados em log.txt."},
+
+{"Tests cancelled. Partial report is in log.txt.","Testes cancelados. Relatorio parcial em log.txt."},

@@ -77,7 +77,7 @@ inline Estimate Calculate(const Options &o) {
     e.compressedMiB=o.cacheMiB+28;e.sufficient=single>=o.mediaMbps;
     return e;
 }
-inline int RowCount(int page){static const int n[]={4,2,5,14,2,1};return page>=0&&page<6?n[page]:0;}
+inline int RowCount(int page){static const int n[]={4,2,5,14,2,3};return page>=0&&page<6?n[page]:0;}
 inline int Cycle(int v,const int *a,int n,int direction){
     int i=0;while(i<n&&a[i]!=v)++i;if(i==n)i=0;
     return a[(i+n+(direction<0?-1:1))%n];

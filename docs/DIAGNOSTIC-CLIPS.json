@@ -1,0 +1,18 @@
+[
+  {
+    "id": "480",
+    "width": 854,
+    "height": 480,
+    "frames": 24,
+    "sha256": "6ada996b47c3dafbdecb9049285b38fc106ac792545f29e215c4e972dde38e80",
+    "bytes": 41372
+  },
+  {
+    "id": "720",
+    "width": 1280,
+    "height": 720,
+    "frames": 24,
+    "sha256": "80bd5d0f2193f0ed5c9bad1a34bcd52035467fff152c5da77cb465efe54ab2cc",
+    "bytes": 72751
+  }
+]

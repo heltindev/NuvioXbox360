@@ -8,11 +8,34 @@ struct PerformanceReport {
         fps(0),decodeFps(0),wireMbps(0),readMbps(0),freeMiB(0),usedMiB(0),valid(false),buffering(false),torrent(false){}
 };
 static PerformanceReport g_benchmark;
-static void ResetBenchmark(){g_benchmark=PerformanceReport();}
+static DWORD g_playbackBegan=0,g_sampleTick=0,g_bufferMs=0;
+static long g_bufferEvents=0;static bool g_previousBuffer=false,g_playbackReported=true;
+static long g_firstFrameMs=-1;
+static void ResetBenchmark(){
+    g_benchmark=PerformanceReport();g_playbackBegan=g_sampleTick=GetTickCount();
+    g_bufferMs=0;g_bufferEvents=0;g_previousBuffer=false;g_playbackReported=false;g_firstFrameMs=-1;
+    const NuvioPerformance::Options &o=NuvioPerformance::Current();
+    Log::Write("[PLAYBACK BEGIN] title=%s",g_playerTitle.c_str());
+    Log::Write("[PLAYBACK CONFIG] auto=%d profile=%d max_height=%d parallel_attempts=%d cache_mib=%d buffer_target_s=%d trackers=%d dht=%d pex=%d",
+        o.automatic,o.profile,o.maxHeight,o.connections,o.cacheMiB,o.bufferSeconds,o.trackers,o.dht,o.pex);
+}
 static void UpdatePerformanceReport() {
     if(!g_player||!g_player->IsActive())return;
     FFPlayer::Stats s;g_player->GetStats(s); // also updates the bounded auto-buffer policy
     const DWORD now=GetTickCount(),elapsed=now-g_benchmark.tick;
+    const bool buffering=g_player->IsBuffering();
+    if(g_previousBuffer)g_bufferMs+=now-g_sampleTick;
+    g_sampleTick=now;
+    if(buffering!=g_previousBuffer){
+        if(buffering)++g_bufferEvents;
+        Log::Write("[BUFFER TRANSITION] buffering=%d position=%.3f buffered=%.3f target=%.3f percentage=%d",
+            buffering?1:0,g_player->Position(),g_player->BufferedSeconds(),g_player->BufferTargetSeconds(),g_player->StartupPercent());
+        g_previousBuffer=buffering;
+    }
+    if(!buffering&&s.width>0&&g_firstFrameMs<0) {
+        g_firstFrameMs=(long)(now-g_playbackBegan);
+        Log::Write("[FIRST FRAME] elapsed_ms=%ld resolution=%dx%d",g_firstFrameMs,s.width,s.height);
+    }
     if(!g_benchmark.tick||s.decoded<g_benchmark.decoded||s.torrentKiB<g_benchmark.kib) {
         g_benchmark.tick=now;g_benchmark.decoded=s.decoded;g_benchmark.shown=s.shown;
         g_benchmark.kib=s.torrentKiB;g_benchmark.readBytes=(double)s.bytesRead;return;
@@ -27,6 +50,32 @@ static void UpdatePerformanceReport() {
     MEMORYSTATUS mem;GlobalMemoryStatus(&mem);g_benchmark.freeMiB=mem.dwAvailPhys/(1024*1024);
     g_benchmark.usedMiB=(mem.dwTotalPhys-mem.dwAvailPhys)/(1024*1024);
     g_benchmark.valid=true;g_benchmark.buffering=g_player->IsBuffering();g_benchmark.torrent=g_playingTorrent;
+    Log::Write("[BENCH SAMPLE] elapsed_ms=%lu position=%.3f duration=%.3f paused=%d buffering=%d fps=%.3f decode_fps=%.3f decoded=%ld shown=%ld dropped=%ld catchups=%ld resolution=%dx%d",
+        now-g_playbackBegan,g_player->Position(),g_player->Duration(),g_player->IsPaused()?1:0,buffering?1:0,
+        g_benchmark.fps,g_benchmark.decodeFps,s.decoded,s.shown,s.dropped,s.catchups,s.width,s.height);
+    Log::Write("[BUFFER SAMPLE] queued_s=%.3f target_s=%.3f percentage=%d v_packets=%d a_packets=%d pcm_ms=%d free_mib=%lu system_used_mib=%lu actual_torrent_cache_mib=%d",
+        g_player->BufferedSeconds(),g_player->BufferTargetSeconds(),g_player->StartupPercent(),s.videoPackets,s.audioPackets,s.audioBufferedMs,
+        g_benchmark.freeMiB,g_benchmark.usedMiB,s.cacheLimitMiB);
+    Log::Write("[INPUT SAMPLE] kind=%s received_piece_kib=%ld torrent_payload_mbps=%.4f source_read_mbps=%.4f read_bytes=%.0f",
+        g_playingTorrent?"torrent":g_localPlaying?"local":"http",s.torrentKiB,g_benchmark.wireMbps,g_benchmark.readMbps,(double)s.bytesRead);
+
+}
+static void EndPlaybackReport(const char *reason) {
+    if(g_playbackReported||!g_player)return;g_playbackReported=true;
+    const DWORD now=GetTickCount();
+    if(g_previousBuffer){g_bufferMs+=now-g_sampleTick;g_sampleTick=now;g_previousBuffer=false;}
+    FFPlayer::Stats t;g_player->GetStats(t);
+    Log::Write("[PLAYBACK END] reason=%s elapsed_ms=%lu first_frame_ms=%ld buffer_events=%ld buffering_ms=%lu position=%.3f duration=%.3f",
+        reason,now-g_playbackBegan,g_firstFrameMs,g_bufferEvents,g_bufferMs,g_player->Position(),g_player->Duration());
+    Log::Write("[PLAYBACK TOTAL] decoded=%ld shown=%ld dropped=%ld catchups=%ld read_bytes=%.0f received_piece_kib=%ld error=%s",
+        t.decoded,t.shown,t.dropped,t.catchups,(double)t.bytesRead,t.torrentKiB,g_player->Error().c_str());
+}
+static void ExportCompleteReport() {
+    NuvioDiagnostics::ExportSummary();
+    Log::Write("[EXPORT BENCH] measured=%d fps=%.3f decode_fps=%.3f dropped=%ld free_mib=%lu system_used_mib=%lu torrent_mbps=%.4f source_read_mbps=%.4f",
+        g_benchmark.valid?1:0,g_benchmark.fps,g_benchmark.decodeFps,g_benchmark.dropped,g_benchmark.freeMiB,g_benchmark.usedMiB,g_benchmark.wireMbps,g_benchmark.readMbps);
+    SetStatus(NuvioTranslate(Log::Full()?"log.txt is full. Copy it before starting a new log.":
+        Log::Healthy()?"Complete report saved in log.txt beside NUVIO.xex.":"Could not write log.txt. Check free space and folder permissions."));
 }
 static const char *PerformanceProfile(int p) {
     const char *names[]={"Economy","Balanced","Performance","Experimental"};
@@ -63,7 +112,8 @@ static void PerformanceRow(int page,int row,const char *&label,std::string &valu
         label=row==0?"Useful speed per peer":"Total media bitrate";
         std::sprintf(b,"%.1f Mbps",row==0?o.peerTenths/10.0:(double)o.mediaMbps);value=b;
     } else {
-        label="Live benchmark overlay";value=PerformanceOn(o.benchmark!=0);
+        const char *labels[]={"Live benchmark overlay","Run all available tests","Export complete report"};label=labels[row];
+        value=row==0?PerformanceOn(o.benchmark!=0):NuvioTranslate(row==1&&NuvioDiagnostics::Running()?"Running...":"Press A");
     }
     label=NuvioTranslate(label);
 }
@@ -99,6 +149,23 @@ static void DrawPerformanceScreen(NuvioGraphics &g,const NuvioState &state) {
         if(selected)g.Rect(110,y+8,3,30,TEXT_WHITE);
         g.Text(126,y+7,18,label,TEXT_WHITE,400);
         g.Text(126,y+27,13,value.c_str(),TEXT_MUTED,610);
+    }
+    if(page==5) {
+        g.RoundedRect(110,350,646,246,14,BG_CARD);
+        g.Text(128,368,20,NuvioTranslate("Unified diagnostic report"),TEXT_WHITE,610);
+        char progress[120];
+        if(NuvioDiagnostics::Running())std::sprintf(progress,"%s %d/8 | PASS %d | FAIL %d | SKIP %d",
+            NuvioTranslate("Stage"),NuvioDiagnostics::Stage()>8?8:NuvioDiagnostics::Stage(),
+            NuvioDiagnostics::Passed(),NuvioDiagnostics::Failed(),NuvioDiagnostics::Skipped());
+        else std::sprintf(progress,"PASS %d | FAIL %d | SKIP %d",NuvioDiagnostics::Passed(),NuvioDiagnostics::Failed(),NuvioDiagnostics::Skipped());
+        g.Text(128,405,17,progress,TEXT_WHITE,610);
+        const char *status=NuvioDiagnostics::Running()?"Tests running. B cancels; results are written as they finish.":
+            NuvioDiagnostics::WasCancelled()?"Tests cancelled. Partial report is in log.txt.":
+            NuvioDiagnostics::HasResults()?"Tests finished. The full report is in log.txt.":"One button tests policies, RAM, storage, torrent parsing, H.264/AAC and HTTPS.";
+        PerformanceWrap(g,128,444,16,NuvioTranslate(status),TEXT_MUTED,606,3);
+        g.Text(128,521,17,Log::Path(),TEXT_WHITE,610);
+        PerformanceWrap(g,128,550,14,NuvioTranslate(Log::Full()?"log.txt is full. Copy it before starting a new log.":
+            "Copy log.txt from the Nuvio folder. No upload is performed."),TEXT_DIM,606,2);
     }
     g.RoundedRect(783,181,387,416,14,BG_CARD);
     float y=201;char line[150];

@@ -8,6 +8,7 @@ Response Request(const char*,const std::string&,const std::string&,const std::st
 }
 int main(int argc,char **argv) {
     using namespace TorrentWire;
+    std::string selfTest;assert(NuvioTorrent::SelfTest(selfTest));
     assert(Sha1("abc",3)==HashBytes("a9993e364706816aba3e25717850c26c9cd0d89d"));
     assert(Sha1("",0)==HashBytes("da39a3ee5e6b4b0d3255bfef95601890afd80709"));
     std::string many(1000000,'a');assert(Sha1(many.data(),many.size())==HashBytes("34aa973cd4c4daa4f61eeb2bdbad27316534016f"));

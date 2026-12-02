@@ -14,6 +14,14 @@
 > **Experimental software — still in development.** Some videos may not open, load slowly or pause to buffer. This is not an official Microsoft or NuvioMedia app.
 
 
+## Unified diagnostics development build (UI8.8)
+
+The Benchmark tab now has **Run all available tests** and **Export complete report**.
+Automatic console diagnostics, video-open events and detailed playback samples
+append to one **log.txt** beside the XEX. Synthetic 480p/720p H.264/AAC clips are
+embedded for decoder checks. See [suite, export and limits](docs/DIAGNOSTICS-LOG.md).
+This is source/local-XEX work only; no new release is published.
+
 ## Performance Update development preview (UI8.7)
 
 The new **Settings > Media > Performance & Streaming** section includes real

@@ -853,3 +853,14 @@ const char *NuvioTorrent::Status()const{
 
 long NuvioTorrent::ReceivedKiB() const {return m->receivedKiB;}
 int NuvioTorrent::CacheLimitMiB() const {return m->cacheBudgetMiB;}
+
+bool NuvioTorrent::SelfTest(std::string &detail) {
+    const bool hashes=Sha1("",0)==HashBytes("da39a3ee5e6b4b0d3255bfef95601890afd80709")&&
+        Sha1("abc",3)==HashBytes("a9993e364706816aba3e25717850c26c9cd0d89d");
+    Value good,bad;const bool parser=Parser("d1:ai1ee").Parse(good)&&
+        !Parser("d1:ai1e1:ai2ee").Parse(bad)&&!Parser("100:x").Parse(bad);
+    Impl valid,invalid;const bool magnet=valid.Magnet("magnet:?xt=urn:btih:0123456789012345678901234567890123456789")&&
+        valid.hash.size()==20&&!invalid.Magnet("magnet:?xt=urn:btih:invalid");
+    char result[160];std::sprintf(result,"SHA1_vectors=%d bencode_bounds=%d magnet_v1=%d (no external peers)",hashes?1:0,parser?1:0,magnet?1:0);
+    detail=result;return hashes&&parser&&magnet;
+}

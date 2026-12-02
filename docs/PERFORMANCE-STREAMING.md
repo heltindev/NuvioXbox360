@@ -73,7 +73,7 @@ FPS, decoded FPS, cumulative dropped frames, received BitTorrent piece payload
 Mbps (including rejected data), and available RAM. HTTP/local files show source
 read Mbps, not fabricated network throughput. The last sample also shows total
 system RAM in use; this is not per-process memory. Buffering samples are marked.
-The last report is kept in RAM; it is reset for each new video. The heuristic
+The UI sample is reset for each new video. UI8.8 also appends detailed samples and a summary to log.txt; earlier records remain after restart. The heuristic
 suggestion considers free RAM and cumulative frame loss; it is not a validated
 hardware performance score or a synthetic decoder benchmark.
 
@@ -87,3 +87,5 @@ focus, throughput, long sessions and benchmark accuracy still need console testi
 Portable policy/persistence/navigation tests, real source-filter tests (480p/720p),
 cloud regressions, controlled torrent integration and the XDK opcode audit are
 recorded in UI87-VALIDATION.json. The published v1.0.0 assets remain unchanged.
+
+## UI8.8 diagnostics\n\nThe Benchmark section now includes a one-button console suite and an export\ncheckpoint in the unified log.txt. See [diagnostics and report details](DIAGNOSTICS-LOG.md).\n

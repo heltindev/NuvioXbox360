@@ -15,6 +15,7 @@ public:
     const char *Status() const;
     // Preparation stages, not percentage of the whole movie downloaded.
     int StartupPercent() const;
+    static bool SelfTest(std::string &detail);
     long ReceivedKiB() const; // received payload, including rejected/corrupt pieces
     int CacheLimitMiB() const;
     const std::string &Filename() const;
