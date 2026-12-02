@@ -4,6 +4,15 @@ Experimental, unofficial native media client for Xbox 360 RGH/JTAG. Published re
 
 **Development milestone (December 1, 2026): 720p video playback reported working on a physical Xbox 360.** Native 1080p playback still fails. The latest UI8.1 hardware log recorded 77 dropped frames out of 1,827 decoded (~4.2%), repeated buffer starvation and peer metadata failures. Stable playback across formats and sources remains a goal. Published alpha.3 is older than these development builds.
 
+## UI8.3 development update ? December 1, 2026
+
+- Back navigation stops at Home; profile selection is accessed deliberately through Settings.
+- Startup validates the saved session on a neutral restoration screen. QR pairing is started only if no valid saved session remains. Temporary connection errors preserve the session and offer Retry.
+- Source cards distinguish Watch, Download, Play local, Saved, Unavailable, and previously failed sources. High-resolution compatible torrents are download-only.
+- Actual resolution is checked by the decoder; videos above 720p are rejected rather than decoded slowly.
+- Torrent metadata discovery retries previously reachable peers once, within a bounded extra 15-second window. Missing seeders, unsupported protocols and invalid media can still fail.
+- Core navigation and mocked cloud restoration tests passed; Xbox Release build and opcode audit passed. Hardware rendering, startup and playback still require validation. No new binary release.
+
 ## Current capabilities and next targets
 
 | Feature | Status |

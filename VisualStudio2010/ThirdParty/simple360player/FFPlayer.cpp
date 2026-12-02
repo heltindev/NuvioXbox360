@@ -534,7 +534,7 @@ bool FFPlayer::OpenMedia( std::string& error )
             const std::string& url = m_urls[m_current];
             size_t stop = url.find_first_of( "?#" );
             if( stop == std::string::npos ) stop = url.size();
-            const size_t slash = url.rfind( '/', stop );
+            const size_t slash = url.find_last_of( "/\\", stop );
             const size_t begin = slash == std::string::npos ? 0 : slash + 1;
             const std::string candidate = url.substr( begin, stop - begin );
             if( candidate.size() <= 120 && candidate.find( '.' ) != std::string::npos )
@@ -567,8 +567,9 @@ bool FFPlayer::OpenMedia( std::string& error )
             fg_close(m_media);m_media=NULL;return false;
         }
         if(info.width>1280 || info.height>720) {
-            // Test build: no resolution cap. The software decoder may be slow above 720p.
-            Log::Write("Player source %u: %dx%d is above 720p; trying anyway", (unsigned)m_current, info.width, info.height);
+            error="Resolucao acima de 720p. Converta para H.264 720p antes de assistir.";
+            Log::Write("Player source %u: %dx%d exceeds 720p", (unsigned)m_current, info.width, info.height);
+            fg_close(m_media);m_media=NULL;continue;
         }
         if( info.duration > 0 && m_timeOffset == 0 )
             m_duration = info.duration;

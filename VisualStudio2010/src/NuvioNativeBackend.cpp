@@ -245,6 +245,9 @@ static void ClearSession() {
 }
 
 static bool SaveSession() {
+#ifdef NUVIO_BACKEND_TEST
+    return !s_refresh.empty(); // never write mock tokens to disk
+#endif
     if (s_refresh.empty()) return false;
     picojson::object record;
     record["version"] = picojson::value(1.0);
@@ -767,7 +770,7 @@ static std::string Sources(const std::string &id, int episode) {
             // Leading '! ' is an internal flag for titles shortened for the TV.
             out += "[" + SourceLanguageCountry(stream) + "] " +
                 (compat.support==STREAM_UNSUPPORTED&&tier!=TIER_DOWNLOAD?"! ":"") +
-                (tier==TIER_DOWNLOAD?"[1080p/4K] ":"") + SafeText(label, 48) + " | " + SafeText(desc, 70) +
+                (tier==TIER_DOWNLOAD?(StreamCompatImpl::HasToken(StreamCompatImpl::Lower(StreamHintText(stream)),"4k")||StreamCompatImpl::HasToken(StreamCompatImpl::Lower(StreamHintText(stream)),"2160p")||StreamCompatImpl::HasToken(StreamCompatImpl::Lower(StreamHintText(stream)),"2160")||StreamCompatImpl::HasToken(StreamCompatImpl::Lower(StreamHintText(stream)),"uhd")||StreamCompatImpl::HasToken(StreamCompatImpl::Lower(StreamHintText(stream)),"3840x2160")?"[4K] ":"[1080p] "):"") + SafeText(label, 48) + " | " + SafeText(desc, 70) +
                 (compat.support==STREAM_UNSUPPORTED&&tier!=TIER_DOWNLOAD?
                     std::string(" [Conversao: ")+compat.reason+"]":
                     torrent ? " [Torrent]" : " [Video]") + "\n";
@@ -1517,6 +1520,14 @@ bool NuvioNativeGet(const char *path, int maxBody, NuvioHttpData *out) {
     }
     else if (p == "/account/poll") { PollLogin(); body = AccountStatus(); }
     else if (p == "/account/status") { body = AccountStatus(); }
+    else if (p == "/account/restore") {
+        // No pairing request here. A transient refresh failure preserves the stored session.
+        if(s_accountState==2)EnsureAuth();
+        body=AccountStatus();
+        if(s_accountState==2&&s_access.empty())
+            body.replace(0,std::string("STATUS\tsigned_out\n").size(),"STATUS\trestore_pending\n");
+        else if(s_accountState==0)body.replace(0,std::string("STATUS\tsigned_out\n").size(),"STATUS\tno_session\n");
+    }
     else if (p == "/account/logout") {
         ClearSession();
         s_nonce.clear(); s_deviceCode.clear(); s_userCode.clear(); s_qrUrl.clear();

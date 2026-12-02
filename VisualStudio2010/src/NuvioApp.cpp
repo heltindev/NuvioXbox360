@@ -193,9 +193,18 @@ void NuvioBack(NuvioState *state)
     if (!state) return;
     switch (state->screen) {
         case NUVIO_SCREEN_LOGIN:
+        case NUVIO_SCREEN_RESTORE:
+        case NUVIO_SCREEN_HOME:
+            break;
+        case NUVIO_SCREEN_DISCOVER:
+        case NUVIO_SCREEN_LIBRARY:
+            NuvioOpenScreen(state,NUVIO_SCREEN_HOME);
             break;
         case NUVIO_SCREEN_DETAILS:
             state->screen = state->previousScreen;
+            if(state->screen!=NUVIO_SCREEN_HOME&&state->screen!=NUVIO_SCREEN_DISCOVER&&
+               state->screen!=NUVIO_SCREEN_LIBRARY&&state->screen!=NUVIO_SCREEN_SEARCH_RESULTS)
+                NuvioOpenScreen(state,NUVIO_SCREEN_HOME);
             break;
         case NUVIO_SCREEN_SEARCH_RESULTS:
             state->screen = NUVIO_SCREEN_SEARCH;
@@ -249,15 +258,10 @@ void NuvioBack(NuvioState *state)
                 state->settingsCategory=0;
                 state->settingsCategoriesFocused=false;
                 state->selectedRow=1;state->sidebarItem=3;
-            } else {
-                state->screen = NUVIO_SCREEN_LOGIN;
-                state->loginCursor = 0;
-            }
+            } // Initial profile selection stays here; never returns to sign-in via B.
             break;
         default:
-            state->screen = NUVIO_SCREEN_PROFILE;
-            state->profileCursor = state->profileIndex;
-            state->sidebarFocused = false;
+            NuvioOpenScreen(state,NUVIO_SCREEN_HOME);
             break;
     }
 }

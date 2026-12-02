@@ -507,9 +507,9 @@ struct NuvioTorrent::Impl {
         }
         return -1;
     }
-    bool Metadata(size_t firstPeer) {
+    bool Metadata(size_t firstPeer,DWORD budget=45000) {
         phase=2;
-        DWORD totalDeadline=GetTickCount()+45000;
+        DWORD totalDeadline=GetTickCount()+budget;
         SyncFlags();
         for(;!quit&&(LONG)(totalDeadline-GetTickCount())>0;) {
             const int p=ConnectBatch(firstPeer,4000,totalDeadline);
@@ -756,6 +756,12 @@ bool NuvioTorrent::Open(const std::string &magnet,std::string &error) {
         size_t firstNew=m->peers.size();
         m->Dht(64);
         if(m->peers.size()>firstNew)ready=m->Metadata(firstNew);
+    }
+    if(!ready&&!m->quit) {
+        m->SyncFlags();bool retry=false;
+        for(size_t i=0;i<m->peers.size();++i)
+            if(m->good[i]&&!m->dead[i]){m->tried[i]=0;retry=true;}
+        if(retry){TLOG("Torrent: retrying reachable peers for metadata");ready=m->Metadata(0,15000);}
     }
     if(!ready) {
         m->Fail(m->quit?"Torrent cancelado.":m->peers.empty()?

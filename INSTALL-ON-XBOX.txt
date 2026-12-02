@@ -1,5 +1,5 @@
 KNOWN LIMITATION: initial 720p playback works, but peer metadata failures and buffering still occur.
-Track issue #4; this is an experimental UI8.2 development build, not a stable player.
+Track issue #4; this is an experimental UI8.3 development build, not a stable player.
 
 NUVIO - XBOX 360 RGH/JTAG TEST GUIDE
 
@@ -55,3 +55,5 @@ torrent_server in nuvio.cfg. Choose H.264/AVC up to 720p, preferably AAC stereo.
 Known HEVC/HDR/10-bit sources are hidden. Eligible 1080p/4K torrents are download-only, not native playback. Completed files appear in My Library; download only media you are authorized to access.
 The sidebar expands with larger buttons and labels when focused.
 A/Start pauses; Left/Right seeks 10 seconds; B exits the player.
+
+UI8.3: keep nuvio_session.dat beside default.xex. A saved valid session opens the profile picker without showing QR. B returns to Home, where repeated B presses remain on Home. In source cards, A performs the displayed primary action and Y downloads eligible torrents. A real Xbox test is required.

@@ -114,7 +114,7 @@
     <MakeDir Directories="$(ProjectDir)Release" />
     <Copy SourceFiles="$(OutDir)$(TargetName).xex" DestinationFiles="$(ProjectDir)Release\$(TargetName).xex" />
     <Copy SourceFiles="$(OutDir)$(TargetName).xex" DestinationFiles="$(ProjectDir)Release\default.xex" />
-    <Message Importance="high" Text="Xbox UI8.2 ready: $(ProjectDir)Release\$(TargetName).xex" />
+    <Message Importance="high" Text="Xbox UI8.3 ready: $(ProjectDir)Release\$(TargetName).xex" />
   </Target>
   <ImportGroup Label="ExtensionTargets" />
 </Project>

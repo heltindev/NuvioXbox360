@@ -156,9 +156,16 @@ int main(int argc, char **argv)
     NuvioBack(&state);
     assert(state.screen == NUVIO_SCREEN_DISCOVER);
     NuvioBack(&state);
-    assert(state.screen == NUVIO_SCREEN_PROFILE);
+    assert(state.screen == NUVIO_SCREEN_HOME);
+    for(int i=0;i<10;++i)NuvioBack(&state);
+    assert(state.screen==NUVIO_SCREEN_HOME);
+    NuvioOpenScreen(&state,NUVIO_SCREEN_LIBRARY);
+    NuvioBack(&state);assert(state.screen==NUVIO_SCREEN_HOME);
 
     // ---- PIN-protected profiles remain locked until PIN verification exists ----
+    state.screen=NUVIO_SCREEN_PROFILE;
+    state.previousScreen=NUVIO_SCREEN_HOME;
+    NuvioBack(&state);assert(state.screen==NUVIO_SCREEN_PROFILE);
     state.profiles[0].locked = 1;
     state.profileCursor = 0;
     assert(NuvioProfileSelect(&state) == 0);

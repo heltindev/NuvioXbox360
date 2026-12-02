@@ -262,6 +262,21 @@ int main() {
     delete[] result.bytes;
     assert(s_addons.empty());
     assert(pending.empty());
+    // Startup restores saved credentials without starting device pairing.
+    s_accountState=2;s_access.clear();s_refresh="mock-refresh";s_tokenExpires=0;
+    Reply("/auth/v1/token?grant_type=refresh_token",503,"{}");
+    assert(NuvioNativeGet("/account/restore",4096,&result));
+    assert(std::strstr((char*)result.bytes,"restore_pending")!=NULL);
+    delete[] result.bytes;assert(s_accountState==2&&!s_refresh.empty());
+    Reply("/auth/v1/token?grant_type=refresh_token",200,"{\"access_token\":\"mock-access\",\"expires_in\":3600}");
+    assert(NuvioNativeGet("/account/restore",4096,&result));
+    assert(std::strstr((char*)result.bytes,"signed_in")!=NULL);
+    delete[] result.bytes;
+    // No valid session: return explicit no_session, no device-login HTTP call.
+    s_accountState=0;s_access.clear();s_refresh.clear();s_error.clear();
+    assert(NuvioNativeGet("/account/restore",4096,&result));
+    assert(std::strstr((char*)result.bytes,"no_session")!=NULL);
+    delete[] result.bytes;assert(pending.empty());
     ClearProfileData();
     assert(s_catalogCache.empty()&&s_imageCache.empty());
     assert(s_addons.empty() && s_art.empty() && !s_profileAllowed[1]);
