@@ -60,10 +60,10 @@ def main():
     with zipfile.ZipFile(dist/f'NUVIO-{VERSION}-source.zip','w',zipfile.ZIP_DEFLATED,compresslevel=6) as archive:
         for file in files:
             archive.write(file, file.relative_to(ROOT).as_posix())
-    xex=ROOT/'VisualStudio2010/Release/default.xex'
+    xex=ROOT/'VisualStudio2010/Release/NUVIO.xex'
     assert xex.read_bytes()[:4]==b'XEX2'
     with zipfile.ZipFile(dist/f'NUVIO-{VERSION}-Xbox360.zip','w',zipfile.ZIP_DEFLATED) as archive:
-        archive.write(xex,'default.xex')
+        archive.write(xex,'NUVIO.xex')
         for name in ['nuvio.example.cfg','INSTALL-ON-XBOX.txt','docs/RELEASE_NOTES.md',
                      'docs/KNOWN_ISSUES.md','docs/PLAYBACK-CHECKLIST.md','docs/RELEASE-ALPHA3-VALIDATION.json',
                      'ROADMAP.md','NOTICE.md','LICENSE',

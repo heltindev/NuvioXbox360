@@ -89,9 +89,8 @@ inline StreamCompat ClassifyStream(const std::string &title) {
 }
 // Resolution tier used by the source list:
 //   TIER_PLAY     720p or below / unknown resolution: opens and plays now.
-//   TIER_DOWNLOAD 1080p / eligible 4K: download only.
-//   TIER_HIDDEN   incompatible codecs / other high resolutions.
-enum StreamTier { TIER_PLAY = 0, TIER_DOWNLOAD, TIER_HIDDEN };
+//   TIER_HIDDEN   incompatible codecs or resolutions above 720p.
+enum StreamTier { TIER_PLAY = 0, TIER_HIDDEN };
 inline StreamTier ClassifyTier(const std::string &title) {
     using namespace StreamCompatImpl;
     const std::string t=Lower(title);
@@ -104,13 +103,13 @@ inline StreamTier ClassifyTier(const std::string &title) {
        HasToken(t,"widevine")||HasToken(t,"playready"))
         return TIER_HIDDEN;
     if(HasToken(t,"2160p")||HasToken(t,"2160")||HasToken(t,"4k")||HasToken(t,"uhd")||HasToken(t,"3840x2160"))
-        return TIER_DOWNLOAD;
+        return TIER_HIDDEN;
     if(HasToken(t,"4320p")||HasToken(t,"4320")||HasToken(t,"8k")||HasToken(t,"1440p")||
        HasToken(t,"1440")||HasToken(t,"2k")||HasToken(t,"2560x1440"))
         return TIER_HIDDEN;
     if(HasToken(t,"1080p")||HasToken(t,"1080i")||HasToken(t,"1080")||HasToken(t,"fhd")||
        HasToken(t,"1920x1080"))
-        return TIER_DOWNLOAD;
+        return TIER_HIDDEN;
     return TIER_PLAY;
 }
 inline const char *UnsupportedMessage() {

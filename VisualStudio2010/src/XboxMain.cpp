@@ -918,7 +918,7 @@ static void DrawLibraryScreen(NuvioGraphics &g, const NuvioState &state, bool on
     DrawUserBadge(g, state, online);
 
     g.Text(110, 40, 36, "My Library", TEXT_WHITE);
-    g.Text(110, 90, 18, "Downloads on this Xbox and cloud saved titles", TEXT_MUTED);
+    g.Text(110, 90, 18, "Existing local videos and cloud saved titles", TEXT_MUTED);
 
     if (g_catalog.railCount) {
         const int r = state.selectedRow < g_catalog.railCount ? state.selectedRow : 0;
@@ -993,7 +993,7 @@ static void DrawSettingsScreen(NuvioGraphics &g, const NuvioState &state, bool o
     g.Logo(740,435,26);
     g.Text(772,436,23,"NUVIO",TEXT_WHITE);
     g.Text(665,481,15,"Nuvio para Xbox 360",TEXT_DIM);
-    g.Text(655,506,14,"Xbox UI8.3 - 01.12.2026 | streams",TEXT_DIM);
+    g.Text(655,506,14,"Xbox UI8.4 - 01.12.2026 | streams",TEXT_DIM);
     DrawStatusLine(g,645);
     DrawControllerFooter(g,328,685,"A: Abrir    B: Voltar    Y: Conta");
 }
@@ -1170,9 +1170,9 @@ static StreamCompat SourceCompatibility(const char *row) {
     }
     return result;
 }
-// ---- Resolution tiers: 720p plays/downloads; eligible 1080p/4K downloads only ----
+// ---- Sources up to 720p; existing local media is read-only ----
 static int g_sourceMap[240];           // visible row -> backend source index
-static unsigned char g_sourceDl[240];  // 0 unknown, 1 unavailable, 2 downloaded, 3 downloadable
+static unsigned char g_sourceTransport[240];  // 0 unchecked, 1 HTTP, 2 existing local file, 3 P2P, 4 unavailable
 static unsigned char g_sourceFailed[240];
 static StreamTier SourceTier(const char *row) {
     if(!row)return TIER_PLAY;
@@ -1241,7 +1241,6 @@ static bool FindDownloaded(const std::string &key,std::string &path) {
 struct LocalDownload {std::string path,title;};
 static std::vector<LocalDownload> g_localDownloads;
 static bool g_localPlaying=false;
-static bool g_localLibraryDirty=false;
 static void ScanDownloads(const std::string &dir,int depth) {
     WIN32_FIND_DATAA fd;
     HANDLE h=FindFirstFileA((dir+"\\*").c_str(),&fd);
@@ -1265,7 +1264,7 @@ static std::string LocalDownloadRows() {
     g_localDownloads.clear();ScanDownloads(kDownloadDir,0);
     std::string out="#catalog\n";
     for(size_t i=0;i<g_localDownloads.size();++i) {
-        if(i%20==0)out+="#row\tDownloads - This Xbox\n";
+        if(i%20==0)out+="#row\tLocal videos - This Xbox\n";
         char prefix[64];std::sprintf(prefix,"local:%u\tmovie\t0\t",(unsigned)i);
         std::string name=g_localDownloads[i].title;
         for(size_t j=0;j<name.size();++j)if((unsigned char)name[j]<32)name[j]=' ';
@@ -1273,9 +1272,9 @@ static std::string LocalDownloadRows() {
     }
     return out;
 }
-static int DownloadFlag(int row) {
+static int SourceTransport(int row) {
     if(row<0||row>=240)return 1;
-    if(g_sourceDl[row])return g_sourceDl[row];
+    if(g_sourceTransport[row])return g_sourceTransport[row];
     unsigned char flag=1;
     NuvioPlaybackSource s;
     if(!NuvioNativePlaybackSource(g_sourceMap[row],&s))flag=4;
@@ -1283,138 +1282,11 @@ static int DownloadFlag(int row) {
         std::string key,path;
         if(MagnetKey(s.url,key))flag=FindDownloaded(key,path)?2:3;else flag=4;
     }
-    g_sourceDl[row]=flag;
+    g_sourceTransport[row]=flag;
     return flag;
 }
-static void ResetDownloadFlags() {std::memset(g_sourceDl,0,sizeof(g_sourceDl));}
+static void ResetSourceTransports() {std::memset(g_sourceTransport,0,sizeof(g_sourceTransport));}
 
-// ---- Background torrent download to game:\Downloads (sequential, one at a time) ----
-static volatile LONG g_dlRunning=0, g_dlResult=0, g_dlAbort=0, g_dlPercent=0, g_dlMb=0, g_dlTotalMb=0;
-struct DownloadJob {std::string magnet,key,title;};
-static std::vector<DownloadJob> g_dlQueue;
-static HANDLE g_dlThread=NULL;
-static NuvioTorrent *g_dlTorrent=NULL;
-static CRITICAL_SECTION g_dlLock;
-static bool g_dlLockInit=false;
-static std::string g_dlMagnet,g_dlKey,g_dlTitle;
-static char g_dlMessage[200]="";
-static DWORD WINAPI DownloadThread(LPVOID) {
-    NuvioTorrent *t=new NuvioTorrent;
-    EnterCriticalSection(&g_dlLock);g_dlTorrent=t;LeaveCriticalSection(&g_dlLock);
-    std::string error,ext(".mp4");
-    bool ok=false;
-    if(g_dlAbort)error="Download cancelado.";
-    else if(t->Open(g_dlMagnet,error)) {
-        const __int64 total=t->Size();
-        InterlockedExchange(&g_dlTotalMb,(LONG)(total>>20));
-        if(total<=0||total>static_cast<__int64>(0xffffffffUL)) error="Arquivo excede o limite de 4 GiB do FATX.";
-        else {
-        CreateDirectoryA(kDownloadDir,NULL);
-        const std::string &name=t->Filename();
-        const size_t dot=name.rfind('.');
-        if(dot!=std::string::npos&&name.size()-dot>=3&&name.size()-dot<=6) {
-            std::string e;
-            for(size_t i=dot;i<name.size();++i)
-                if(i==dot||std::isalnum((unsigned char)name[i]))e+=(char)std::tolower((unsigned char)name[i]);
-            if(e.size()>=3)ext=e;
-        }
-        if(!DownloadMediaName("media"+ext))ext=".mp4";
-        CreateDirectoryA((std::string(kDownloadDir)+"\\"+g_dlKey.substr(0,8)).c_str(),NULL);
-        const std::string folder=DownloadFolder(g_dlKey);
-        CreateDirectoryA(folder.c_str(),NULL);
-        const std::string part=folder+"\\media.part";
-        HANDLE file=CreateFileA(part.c_str(),GENERIC_WRITE,0,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);
-        if(file==INVALID_HANDLE_VALUE)error="Nao foi possivel criar o arquivo em game:\\Downloads.";
-        else {
-            std::vector<unsigned char> buf(65536);
-            __int64 done=0;ok=true;
-            while(done<total) {
-                if(g_dlAbort){ok=false;error="Download cancelado.";break;}
-                const int n=t->Read(&buf[0],(int)buf.size());
-                if(n<=0){ok=false;error=t->Error().empty()?"Download interrompido (peers indisponiveis).":t->Error();break;}
-                DWORD wrote=0;
-                if(!WriteFile(file,&buf[0],(DWORD)n,&wrote,NULL)||(int)wrote!=n){ok=false;error="Falha ao gravar no disco (sem espaco?).";break;}
-                done+=n;
-                InterlockedExchange(&g_dlPercent,(LONG)(done*100/total));
-                InterlockedExchange(&g_dlMb,(LONG)(done>>20));
-            }
-            CloseHandle(file);
-            if(ok) {
-                const std::string fin=folder+"\\media"+ext;
-                if(!MoveFileA(part.c_str(),fin.c_str())){ok=false;error="Nao foi possivel finalizar o arquivo baixado.";}
-                else {
-                    HANDLE title=CreateFileA((folder+"\\title.txt").c_str(),GENERIC_WRITE,0,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);
-                    if(title!=INVALID_HANDLE_VALUE){DWORD written=0;WriteFile(title,g_dlTitle.data(),(DWORD)g_dlTitle.size(),&written,NULL);CloseHandle(title);}
-                }
-            }
-            if(!ok)DeleteFileA(part.c_str());
-        }
-        }
-    }
-    EnterCriticalSection(&g_dlLock);g_dlTorrent=NULL;LeaveCriticalSection(&g_dlLock);
-    delete t;
-    _snprintf(g_dlMessage,sizeof(g_dlMessage),"%s",error.c_str());
-    g_dlMessage[sizeof(g_dlMessage)-1]=0;
-    InterlockedExchange(&g_dlResult,ok?1:(g_dlAbort?3:2));
-    InterlockedExchange(&g_dlRunning,0);
-    return 0;
-}
-static bool StartDownload(const std::string &magnet,const std::string &key,const std::string &title) {
-    if(g_dlRunning)return false;
-    if(!g_dlLockInit){InitializeCriticalSection(&g_dlLock);g_dlLockInit=true;}
-    if(g_dlThread){CloseHandle(g_dlThread);g_dlThread=NULL;}
-    g_dlMagnet=magnet;g_dlKey=key;g_dlTitle=title.substr(0,90);
-    g_dlMessage[0]=0;
-    InterlockedExchange(&g_dlPercent,0);InterlockedExchange(&g_dlMb,0);InterlockedExchange(&g_dlTotalMb,0);
-    InterlockedExchange(&g_dlAbort,0);InterlockedExchange(&g_dlResult,0);
-    InterlockedExchange(&g_dlRunning,1);
-    g_dlThread=CreateThread(NULL,256*1024,DownloadThread,NULL,0,NULL);
-    if(!g_dlThread){InterlockedExchange(&g_dlRunning,0);return false;}
-    return true;
-}
-static void CancelDownload() {
-    if(!g_dlRunning||!g_dlLockInit)return;
-    InterlockedExchange(&g_dlAbort,1);
-    EnterCriticalSection(&g_dlLock);
-    if(g_dlTorrent)g_dlTorrent->Abort();
-    LeaveCriticalSection(&g_dlLock);
-}
-static void PollDownloadResult() {
-    if(g_dlRunning||!g_dlResult)return;
-    const LONG r=g_dlResult;
-    InterlockedExchange(&g_dlResult,0);
-    ResetDownloadFlags();
-    if(r==1){g_localLibraryDirty=true;SetStatus("Download concluido. Disponivel em My Library.");}
-    else if(r==3)SetStatus("Download cancelado.");
-    else SetStatus(g_dlMessage[0]?g_dlMessage:"Falha no download.");
-}
-// Queue an authorized magnet without opening the player.
-static bool DownloadPress(NuvioPlaybackSource &source,const NuvioState &app,StreamTier tier) {
-    std::string title=source.name;
-    if(app.selectedCatalogIndex>=0&&app.selectedCatalogIndex<g_catalog.count)title=g_catalog.items[app.selectedCatalogIndex].title;
-    if(tier==TIER_DOWNLOAD)title="[1080p/4K] "+title;
-    std::string key,path;
-    if(source.url.find("magnet:?")!=0){SetStatus("Download disponivel apenas para fontes torrent.");return false;}
-    if(!MagnetKey(source.url,key)){SetStatus("Magnet invalido.");return false;}
-    if(FindDownloaded(key,path)){SetStatus("Arquivo ja baixado em Downloads.");return false;}
-    if(!g_p2pEnabled){SetStatus("Ative P2P nas configuracoes.");return false;}
-    if(g_dlRunning||!g_dlQueue.empty()) {
-        if(g_dlRunning&&g_dlKey==key){SetStatus("Download ja ativo.");return false;}
-        for(size_t i=0;i<g_dlQueue.size();++i)
-            if(g_dlQueue[i].key==key){SetStatus("Download ja na fila.");return false;}
-        if(g_dlQueue.size()>=8){SetStatus("Fila cheia (8 downloads).");return false;}
-        DownloadJob job;job.magnet=source.url;job.key=key;job.title=title;
-        g_dlQueue.push_back(job);SetStatus("Adicionado a fila de downloads.");
-    } else if(StartDownload(source.url,key,title))SetStatus("Download iniciado.");
-    else SetStatus("Nao foi possivel iniciar o download.");
-    return false;
-}
-static void PumpDownloads() {
-    PollDownloadResult();
-    if(g_dlRunning||g_dlQueue.empty()||!g_p2pEnabled||g_logoutPending)return;
-    DownloadJob job=g_dlQueue.front();g_dlQueue.erase(g_dlQueue.begin());
-    if(!StartDownload(job.magnet,job.key,job.title))SetStatus("Falha ao iniciar download da fila.");
-}
 static bool PlaybackFormatError(const std::string &reason) {
     if(reason.find("dados insuficientes")!=std::string::npos)return false;
     return reason.find("Codec")!=std::string::npos||reason.find("codec")!=std::string::npos||
@@ -1476,29 +1348,19 @@ static void DrawSourcesScreen(NuvioGraphics &g) {
         DrawLanguageFlag(g,91,y+15,country);
         const StreamTier tier=SourceTier(g_sourceRows[i]);
         const bool failed=g_sourceFailed[i]!=0;
-        const int dl=g_sourceDl[i];
-        const bool canDownload=dl==3&&g_p2pEnabled;
+        const int dl=g_sourceTransport[i];
         const bool local=dl==2;
         const bool play=tier==TIER_PLAY&&g_sourceFailed[i]!=2&&(local||dl==1||(dl==3&&g_p2pEnabled));
         g.Text(155,y+9,21,clean,TEXT_WHITE,660);
         g.Text(155,y+43,16,desc?desc:"",TEXT_MUTED,660);
         if(failed)g.Text(810,y+9,14,g_sourceFailed[i]==2?"INCOMPATIBLE":"FAILED BEFORE",Color(236,160,118),165);
-        const char *primary=tier==TIER_DOWNLOAD?(local?"SAVED":canDownload?"A  DOWNLOAD":"UNAVAILABLE"):(play?(local?"A  PLAY LOCAL":"A  WATCH"):"UNAVAILABLE");
-        const bool active=tier==TIER_DOWNLOAD?canDownload:play;
-        g.RoundedRect(975,y+8,216,30,9,active&&focus?TEXT_WHITE:Color(57,57,57));
-        DrawCentered(g,1083,y+13,15,primary,active&&focus?BG_DARK:active?TEXT_WHITE:TEXT_MUTED);
-        const char *secondary=tier==TIER_DOWNLOAD?"CONVERSION REQUIRED":local?"IN YOUR LIBRARY":canDownload?"Y  DOWNLOAD":"DOWNLOAD UNAVAILABLE";
-        g.RoundedRect(975,y+43,216,27,8,Color(25,25,25));
-        DrawCentered(g,1083,y+47,13,secondary,canDownload?Color(132,205,159):TEXT_MUTED);
+        const char *primary=play?(local?"A  PLAY LOCAL":"A  WATCH"):"UNAVAILABLE";
+        g.RoundedRect(975,y+15,216,48,12,play&&focus?TEXT_WHITE:Color(57,57,57));
+        DrawCentered(g,1083,y+28,18,primary,play&&focus?BG_DARK:play?TEXT_WHITE:TEXT_MUTED);
     }
-    if(!g_episodePicker&&g_dlRunning) {
-        char progress[160];std::sprintf(progress,"Downloading %d%% | %d / %d MB | Queue: %d",(int)g_dlPercent,(int)g_dlMb,(int)g_dlTotalMb,(int)g_dlQueue.size());
-        g.RoundedRect(70,559,1140,6,3,Color(45,45,45));
-        if(g_dlPercent>0)g.RoundedRect(70,559,1140.0f*g_dlPercent/100.0f,6,3,ACCENT_GREEN);
-        g.Text(70,570,17,progress,TEXT_WHITE);
-    } else g.Text(70,562,17,g_episodePicker?"Select an episode to view sources":"Up to 720p: watch | 1080p / 4K: download only | Unknown formats are checked at playback",TEXT_MUTED,1140);
+    g.Text(70,562,17,g_episodePicker?"Select an episode to view sources":"Streaming up to 720p | Unknown formats are checked at playback",TEXT_MUTED,1140);
     DrawStatusLine(g,640);
-    DrawControllerFooter(g,70,681,g_episodePicker?"A: Select    X: Refresh    B: Back":"A: Primary action    Y: Download    LB: Cancel download    X: Refresh    B: Back");
+    DrawControllerFooter(g,70,681,g_episodePicker?"A: Select    X: Refresh    B: Back":"A: Watch    X: Refresh    B: Back");
 }
 
 // Vertical fade built from thin strips (the 2D renderer has no gradient primitive).
@@ -1666,7 +1528,7 @@ static void FinishArtwork(NuvioGraphics &gui,const NuvioState &app) {
         if(app.screen!=NUVIO_SCREEN_SOURCES){NuvioHttpFree(&g_artReply);return;}
         if(g_artOk) {
             g_sourceCount=g_sourceCursor=0;
-            ResetDownloadFlags();std::memset(g_sourceFailed,0,sizeof(g_sourceFailed));
+            ResetSourceTransports();std::memset(g_sourceFailed,0,sizeof(g_sourceFailed));
             int rawIndex=0,hiddenCount=0;
             char *line=std::strtok((char*)g_artReply.bytes,"\n");
             while(line&&g_sourceCount<240) {
@@ -1681,7 +1543,7 @@ static void FinishArtwork(NuvioGraphics &gui,const NuvioState &app) {
                 }
                 line=std::strtok(NULL,"\n");
             }
-            if(g_artKind==5)for(int k=0;k<g_sourceCount;++k)DownloadFlag(k);
+            if(g_artKind==5)for(int k=0;k<g_sourceCount;++k)SourceTransport(k);
             // Start on the first link that plays now (720p/unknown); fall back to the first one listed.
             if(g_artKind==5)
                 for(int k=0;k<g_sourceCount;++k)
@@ -1849,7 +1711,7 @@ static void OpenErrorLog() {
         if(!probe)continue;
         std::fclose(probe);
         Log::Open(kLogPaths[i]);
-        Log::Write("NUVIO Xbox UI8.3 - 01.12.2026 | log: %s",kLogPaths[i]);
+        Log::Write("NUVIO Xbox UI8.4 - 01.12.2026 | log: %s",kLogPaths[i]);
         // Extra copies so the log can be pulled with a pen drive or from the hard disk.
         static const char *const kMirrors[]={"usb0:\\errores.txt","usb:\\errores.txt","hdd:\\errores.txt","hdd1:\\errores.txt","e:\\errores.txt"};
         for(int m=0;m<5;++m)
@@ -1943,7 +1805,6 @@ int main() {
         }
 
         FinishArtwork(gui,app);
-        if(!g_player&&!g_logoutPending&&app.screen!=NUVIO_SCREEN_LOGIN&&app.screen!=NUVIO_SCREEN_QR_LOGIN)PumpDownloads();
         if(FinishCatalog(gui,app,online))posterPasses=0;
         // The backend has shared session state. Drain its current worker before
         // clearing authentication, and prevent any new artwork/catalog request.
@@ -1968,9 +1829,6 @@ int main() {
                 DrawScreen(gui,app,g_catalog,online);
                 BeginQrSignIn(bridgeIp,networkReady,app);
             } else SetStatus(g_account.error[0]?g_account.error:"Nao foi possivel sair. Tente novamente.");
-        }
-        if(g_localLibraryDirty&&app.screen==NUVIO_SCREEN_LIBRARY&&!g_artThread&&!g_catalogLoading) {
-            g_localLibraryDirty=false;ReloadCatalog(gui,bridgeIp,0,2);
         }
         StartPendingCatalog();
         if(g_artThread||g_catalogLoading) {
@@ -2027,7 +1885,6 @@ int main() {
             if(!g_logoutPending) {
                 if(bB)NuvioBack(&app);
                 else if(bA||bStart) {
-                    g_dlQueue.clear();CancelDownload();
                     g_logoutPending=true;
                     g_catalogPending=false;
                     g_catalogLoading=g_catalogThread!=NULL;
@@ -2228,12 +2085,6 @@ int main() {
 
         case NUVIO_SCREEN_SOURCES: {
             if(bB){if(g_artThread){app.screen=NUVIO_SCREEN_DETAILS;break;}}
-            if(!g_episodePicker&&(pressed&XINPUT_GAMEPAD_LEFT_SHOULDER)&&g_dlRunning){CancelDownload();SetStatus("Cancelando download ativo...");}
-            if(bY&&!g_episodePicker&&g_sourceCount&&!g_sourceError[0]) {
-                NuvioPlaybackSource source;
-                if(g_sourceDl[g_sourceCursor]==3&&g_p2pEnabled&&SourceTier(g_sourceRows[g_sourceCursor])!=TIER_HIDDEN&&NuvioNativePlaybackSource(g_sourceMap[g_sourceCursor],&source))DownloadPress(source,app,SourceTier(g_sourceRows[g_sourceCursor]));
-                else SetStatus("Fonte indisponivel para download.");
-            }
             if(g_sourceError[0]) {
                 if(bA||bB)g_sourceError[0]=0;
                 break; // Dismiss the warning without starting playback or leaving the list.
@@ -2254,7 +2105,7 @@ int main() {
                     DrawScreen(gui,app,g_catalog,online);
                     if (!LoadSourceRows(false)) SetStatus(NuvioNativeLastError());
                 } else {
-                    if(g_sourceDl[g_sourceCursor]==4){SetStatus("Source could not be resolved. Refresh or choose another.");break;}
+                    if(g_sourceTransport[g_sourceCursor]==4){SetStatus("Source could not be resolved. Refresh or choose another.");break;}
                     if(g_sourceFailed[g_sourceCursor]==2){SetStatus("Incompatible video format. Choose another source.");break;}
                     NuvioPlaybackSource source;
                     const StreamCompat compat=SourceCompatibility(g_sourceRows[g_sourceCursor]);
@@ -2265,17 +2116,14 @@ int main() {
                         if(compat.support==STREAM_UNSUPPORTED)
                             CopyField(g_sourceError,sizeof(g_sourceError),NuvioNativeLastError());
                     }
-                    // Higher resolution: save only; never open directly.
-                    else if(tier==TIER_DOWNLOAD) {
-                        DownloadPress(source,app,tier);
+                    else if(tier!=TIER_PLAY) {
+                        SetStatus("Only sources up to 720p are supported.");
                     }
                     else if(compat.support==STREAM_UNSUPPORTED&&source.prepareBody.empty()) {
                         std::sprintf(g_sourceError,"%s (%s)",UnsupportedMessage(),compat.reason);
                     }
-                    else if(source.url.find("magnet:?")==0&&!g_p2pEnabled&&g_sourceDl[g_sourceCursor]!=2)
+                    else if(source.url.find("magnet:?")==0&&!g_p2pEnabled&&g_sourceTransport[g_sourceCursor]!=2)
                         SetStatus("Ative Streaming P2P em Configuracoes para abrir torrents.");
-                    else if(g_dlRunning)
-                        SetStatus("Download em andamento: aguarde ou aperte LB para cancelar antes de assistir.");
                     else {
                         std::string key,path;
                         if(source.url.find("magnet:?")==0&&MagnetKey(source.url,key)&&FindDownloaded(key,path)){
@@ -2351,13 +2199,12 @@ int main() {
                 if(ix>=0&&ix<g_catalog.count&&!std::strncmp(g_catalog.items[ix].imdbId,"local:",6)) {
                     int n=std::atoi(g_catalog.items[ix].imdbId+6);
                     if(n>=0&&n<(int)g_localDownloads.size()) {
-                        if(g_dlRunning){SetStatus("Cancel the active download before playback.");break;}
                         const LocalDownload &d=g_localDownloads[n];
-                        if(ClassifyTier(d.title)==TIER_DOWNLOAD||ClassifyTier(d.title)==TIER_HIDDEN){SetStatus("Convert this file to compatible H.264 720p first.");break;}
+                        if(ClassifyTier(d.title)==TIER_HIDDEN){SetStatus("Convert this file to compatible H.264 720p first.");break;}
                         if(!g_player){g_player=new FFPlayer;if(!g_player->Startup(device)){delete g_player;g_player=NULL;}}
                         if(g_player) {
                             std::vector<std::string> urls;urls.push_back(d.path);
-                            std::vector<std::wstring> labels;labels.push_back(L"Local download");
+                            std::vector<std::wstring> labels;labels.push_back(L"Local video");
                             g_playerTitle=d.title;g_playingTorrent=false;g_localPlaying=true;
                             gui.ClearPosters();gui.ClearBackdrop();gui.ClearAvatars();
                             g_player->Open(urls,labels,"",0,0,0,"");
@@ -2460,7 +2307,7 @@ int main() {
         }
 
         if(app.screen==NUVIO_SCREEN_SOURCES&&!g_episodePicker&&!g_artThread&&!g_catalogLoading)
-            for(int k=0;k<g_sourceCount;++k)if(!g_sourceDl[k])DownloadFlag(k);
+            for(int k=0;k<g_sourceCount;++k)if(!g_sourceTransport[k])SourceTransport(k);
         if(networkReady&&!g_logoutPending)ScheduleArtwork(gui,app,g_catalog);
         DrawScreen(gui, app, g_catalog, online);
 

@@ -765,15 +765,11 @@ static std::string Sources(const std::string &id, int episode) {
             const std::string depthText=StreamText(depth);
             if(tier==TIER_HIDDEN||(depth.is<double>()&&depth.get<double>()>8)||
                depthText=="10"||depthText=="12"||depthText=="16")continue;
-            if(tier==TIER_DOWNLOAD&&!torrent)continue;
             const StreamCompat compat=StreamSupportHint(stream);
-            // Leading '! ' is an internal flag for titles shortened for the TV.
+            if(compat.support==STREAM_UNSUPPORTED)continue;
             out += "[" + SourceLanguageCountry(stream) + "] " +
-                (compat.support==STREAM_UNSUPPORTED&&tier!=TIER_DOWNLOAD?"! ":"") +
-                (tier==TIER_DOWNLOAD?(StreamCompatImpl::HasToken(StreamCompatImpl::Lower(StreamHintText(stream)),"4k")||StreamCompatImpl::HasToken(StreamCompatImpl::Lower(StreamHintText(stream)),"2160p")||StreamCompatImpl::HasToken(StreamCompatImpl::Lower(StreamHintText(stream)),"2160")||StreamCompatImpl::HasToken(StreamCompatImpl::Lower(StreamHintText(stream)),"uhd")||StreamCompatImpl::HasToken(StreamCompatImpl::Lower(StreamHintText(stream)),"3840x2160")?"[4K] ":"[1080p] "):"") + SafeText(label, 48) + " | " + SafeText(desc, 70) +
-                (compat.support==STREAM_UNSUPPORTED&&tier!=TIER_DOWNLOAD?
-                    std::string(" [Conversao: ")+compat.reason+"]":
-                    torrent ? " [Torrent]" : " [Video]") + "\n";
+                SafeText(label, 48) + " | " + SafeText(desc, 70) +
+                (torrent ? " [Torrent]" : " [Video]") + "\n";
             ++count;
             s_sources.push_back(stream);
         }
@@ -1413,8 +1409,6 @@ bool NuvioNativePlaybackSource(int index,NuvioPlaybackSource *source) {
         source->url.find_first_of("\r\n")!=std::string::npos) {
         Error("Esse addon nao retornou uma fonte de video HTTP compativel.");return false;
     }
-    if(ClassifyTier(StreamHintText(stream))==TIER_DOWNLOAD&&source->url.find("magnet:?")==0)
-        return true; // The UI routes this source only to the download manager.
     std::string converter,token,mode="auto";
     const char *configPaths[]={"game:\\nuvio.cfg","D:\\nuvio.cfg","nuvio.cfg"};
     for(int p=0;p<3&&converter.empty();++p) {

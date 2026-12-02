@@ -94,9 +94,10 @@ int main() {
     Reply("https://images.test/cache.pgm",200,"P5\n1 1\n255\n\037");
     assert(Image("https://images.test/cache.pgm",32,32,false)!=cachedImage);
     Reply("/stream/movie/tmdb%3A42.json?config=a%2Fb",200,
-        "{\"streams\":[{\"name\":\"Provider\",\"title\":\"720p\",\"url\":\"https://video.test/private-key.mp4\"}]}");
+        "{\"streams\":[{\"name\":\"Provider\",\"title\":\"720p\",\"url\":\"https://video.test/private-key.mp4\"},{\"name\":\"Hidden1080\",\"title\":\"1080p H264\",\"infoHash\":\"0123456789012345678901234567890123456789\"},{\"name\":\"Hidden4K\",\"title\":\"4K AVC\",\"url\":\"https://video.test/4k.mp4\"},{\"name\":\"HiddenHEVC\",\"title\":\"720p x265\",\"url\":\"https://video.test/hevc.mp4\"}]}");
     const std::string sources=Sources("tmdb:42",-1);
     assert(sources.find("Provider")!=std::string::npos && sources.find("private-key")==std::string::npos);
+    assert(s_sources.size()==1&&sources.find("Hidden1080")==std::string::npos&&sources.find("Hidden4K")==std::string::npos&&sources.find("HiddenHEVC")==std::string::npos);
     NuvioPlaybackSource playable;
     assert(NuvioNativePlaybackSource(0,&playable));
     assert(playable.url=="https://video.test/private-key.mp4" && playable.headers.empty());
@@ -171,11 +172,11 @@ int main() {
     assert(Parse("{\"clientResolve\":{\"stream\":{\"raw\":{\"parsed\":{\"codec\":[],\"languages\":null}}}}}",desktop));
     assert(StreamSupportHint(desktop).support==STREAM_UNKNOWN);
 
-    // Eligible high-resolution torrents remain available for DOWNLOAD ONLY.
+    // High-resolution torrents cannot be opened without an explicit converter.
     picojson::value high;
     assert(Parse("{\"infoHash\":\"0123456789012345678901234567890123456789\",\"name\":\"1080p H264\"}",high));
     s_sources.clear();s_sources.push_back(high);
-    assert(NuvioNativePlaybackSource(0,&playable)&&playable.url.find("magnet:?")==0);
+    assert(!NuvioNativePlaybackSource(0,&playable));
     // Restore HEVC explicitly (hdr was reused in earlier tests).
     assert(Parse("{\"url\":\"https://video.test/huge.mp4\",\"name\":\"4K HEVC HDR\"}",hdr));
     s_sources.clear();s_sources.push_back(hdr);

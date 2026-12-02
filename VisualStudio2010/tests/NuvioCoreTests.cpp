@@ -42,14 +42,14 @@ int main(int argc, char **argv)
     assert(ClassifyStream("Filme av1scene h264").support == STREAM_OK);
     assert(ClassifyStream("Filme H.264 1080p").support == (NUVIO_ALLOW_ALL_STREAMS ? STREAM_UNKNOWN : STREAM_UNSUPPORTED));
     assert(ClassifyTier("720p x264")==TIER_PLAY);
-    assert(ClassifyTier("1080p x264")==TIER_DOWNLOAD);
-    assert(ClassifyTier("4K H.264")==TIER_DOWNLOAD);
+    assert(ClassifyTier("1080p x264")==TIER_HIDDEN);
+    assert(ClassifyTier("4K H.264")==TIER_HIDDEN);
     assert(ClassifyTier("2160p HEVC")==TIER_HIDDEN);
     assert(ClassifyTier("720p 10-bit")==TIER_HIDDEN);
     assert(ClassifyTier("1080p AV1")==TIER_HIDDEN);
     assert(ClassifyTier("4K HDR10")==TIER_HIDDEN);
     assert(ClassifyTier("720p x265")==TIER_HIDDEN);
-    assert(ClassifyTier("3840x2160 AVC")==TIER_DOWNLOAD);
+    assert(ClassifyTier("3840x2160 AVC")==TIER_HIDDEN);
     assert(ClassifyTier("1440p")==TIER_HIDDEN);
     assert(std::strlen(UnsupportedMessage())>10);
 
