@@ -24,9 +24,13 @@
   },
   "limits": [
     "No UI8.5 physical-console latency or provider availability validation",
-    "No binary GitHub release published",
     "Local watch history only; no cloud progress sync",
     "Up to 240 episodes displayed per season; pagination pending",
     "ASCII Portuguese; provider-supplied text is independent"
-  ]
+  ],
+  "release": {
+    "tag": "v0.1.0-alpha.4",
+    "type": "experimental pre-release",
+    "physical_console_acceptance": "pending"
+  }
 }

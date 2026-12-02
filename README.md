@@ -1,145 +1,119 @@
 # NUVIO for Xbox 360
 
-## UI8.5 development - staged reliability and navigation fixes
+Experimental, unofficial native media client for Xbox 360 RGH/JTAG.
 
-December 1, 2026: the maintainer reports smooth 720p playback after startup, with
-some sources still failing to open. The inspected UI8.3 log distinguishes a
-successful H.264/AAC start from failures with no connected TCP peers or video data.
+**Current experimental release: v0.1.0-alpha.4 / Xbox UI8.5.**
+[Download the Xbox ZIP](https://github.com/heltindev/NuvioXbox360/releases/download/v0.1.0-alpha.4/NUVIO-v0.1.0-alpha.4-Xbox360.zip) · [All releases](https://github.com/heltindev/NuvioXbox360/releases)
 
-- Refresh cloud add-on flags before source discovery; interleave compatible
-  results so one provider cannot hide later providers such as Brazuca.
-- Try new DHT peers in smaller batches, reuse verified torrent metadata, request
-  smaller poster images and preserve/retry profile photos through playback.
-- Select series seasons with LB/RB; retain explicit indexes for later episodes.
-- Local per-account/profile Continue Watching, progress bars, episode resume and
-  Y on Details to start over. This history is not synchronized to other devices.
-- English by default; Settings > Appearance > Language enables Portuguese (Brazil).
+720p playback has been reported working on a physical console with an earlier
+UI8.3 build. Some sources still fail to open or take a long time to start.
+**UI8.5 has passed host tests and the Xbox XDK build; its new behavior still
+needs physical-console testing.** This is an experimental pre-release.
 
-Implementation, bounds and test evidence: [UI8.5 changes](docs/UI85-IMPLEMENTATION.md),
-[validation](docs/UI85-VALIDATION.json), [hardware checklist](docs/UI85-HARDWARE-ACCEPTANCE.md).
-The new XEX still needs console testing; real provider availability and startup
-speed are not established by host tests. Published alpha.3 remains unchanged.
+## Install or update
 
-Experimental, unofficial native media client for Xbox 360 RGH/JTAG. Published release: **v0.1.0-alpha.3 / UI8.1**.
+1. Download `NUVIO-v0.1.0-alpha.4-Xbox360.zip` from the release Assets.
+2. Extract it on your PC. The ZIP contains a **Nuvio folder**, with
+   `NUVIO.xex`, installation instructions and license/documentation files inside.
+3. Copy the **entire Nuvio folder** to a writable location on the console,
+   for example `Hdd1:\Apps\Nuvio\` or `Usb0:\Apps\Nuvio\`.
+4. Launch `NUVIO.xex` through Aurora or XeXMenu. In Aurora, add the parent Apps
+   directory to the content scan paths and rescan. If your setup requires
+   `default.xex`, rename the executable on the Xbox; keep only one executable.
+5. Sign in using the official QR flow, select your cloud profile, and check
+   **Xbox UI8.5 - 01.12.2026** in Settings.
 
-**Development milestone (December 1, 2026): 720p video playback reported working on a physical Xbox 360.** Native 1080p playback still fails. The latest UI8.1 hardware log recorded 77 dropped frames out of 1,827 decoded (~4.2%), repeated buffer starvation and peer metadata failures. Stable playback across formats and sources remains a goal. Published alpha.3 is older than these development builds.
+For updates, back up your existing app folder and replace the executable and
+bundled documentation. **Keep your existing session, preferences, watch history
+and cache files** to preserve sign-in and local progress. No PC server is needed
+for supported native HTTP/torrent playback.
 
-## UI8.3 development update ? December 1, 2026
+The application may create `NuvioCache/`, `nuvio_session.dat`,
+`nuvio_watch_*.dat`, `nuvio_ui.cfg`, `nuvio_p2p.cfg`,
+`nuvio_last_torrent.meta` and `errores.txt` beside the executable as needed.
+Keeping the executable in its own writable folder keeps these files together.
+Do not share your session or configured provider URLs; redact logs before posting.
 
-- Back navigation stops at Home; profile selection is accessed deliberately through Settings.
-- Startup validates the saved session on a neutral restoration screen. QR pairing is started only if no valid saved session remains. Temporary connection errors preserve the session and offer Retry.
-- Source cards distinguish Watch, Download, Play local, Saved, Unavailable, and previously failed sources. High-resolution compatible torrents are download-only.
-- Actual resolution is checked by the decoder; videos above 720p are rejected rather than decoded slowly.
-- Torrent metadata discovery retries previously reachable peers once, within a bounded extra 15-second window. Missing seeders, unsupported protocols and invalid media can still fail.
-- Core navigation and mocked cloud restoration tests passed; Xbox Release build and opcode audit passed. Hardware rendering, startup and playback still require validation. No new binary release.
+## What changed in UI8.5
 
-## UI8.4 development update - streaming only
+| Area | Implemented change | Still to verify on Xbox |
+| --- | --- | --- |
+| Add-ons | Refresh cloud enable/disable flags before source lookup; interleave compatible results so one provider cannot hide later providers | Disable Torrentio, reopen sources and reboot; confirm real Brazuca results |
+| Startup | Try newly found DHT peers in smaller batches and reuse verified torrent metadata | First-frame time on reachable/slow/unavailable swarms |
+| Artwork | Smaller TMDB poster requests, RAM/disk cache reuse and less duplicate metadata work | Cold/warm poster and backdrop latency |
+| Profile photo | Preserve avatar textures through playback, retry the active avatar, retain resolved URLs during transient catalog failures | Avatar before/after playback and after account changes |
+| Series | Season selection with LB/RB; explicit backend episode indexes | Correct episodes, specials, back navigation and refresh |
+| Continue Watching | Local progress per account/profile, progress bars, matching episode/position resume, Y on Details to start over | Resume after restart, completion and profile isolation |
+| Language | English by default; Portuguese (Brazil) under Settings > Appearance > Language | All visible screens and common errors on console |
 
-- Removed movie download actions, queue, progress, cancellation and background file writer.
-- Hide known sources above 720p and incompatible formats; unknown formats are verified at playback.
-- Existing local videos remain readable; no user files are deleted.
-- One deployment executable: NUVIO.xex. Rename it to default.xex on the console only if required for Aurora scanning.
-- Native 1080p remains unsupported by the current build.
+Continue Watching is saved on this Xbox; it does not yet synchronize progress
+with desktop or other devices. The interface setting does not translate provider
+metadata or change source audio. Portuguese currently uses the ASCII font atlas.
 
-## Current capabilities and next targets
+## How to use
 
-| Feature | Status |
-|---|---|
-| Native H.264 720p streaming | Initial physical-console success; stability and frame-drop improvements pending |
-| Native BitTorrent | Experimental transport for enabled, user-installed stream add-ons only; no bundled Torrentio provider |
-| 1080p / 4K native playback | Blocked in UI8.4; native 1080p is not validated |
-| HEVC/x265 and 10-bit filtering | Implemented locally using title and available structured metadata; runtime validation still needed |
-| QR login, profiles, catalog and search | Implemented; initial local login and settings visual refinements |
-| Catalog and artwork RAM cache | Local improvements: 30-minute freshness window, six catalog entries and stale catalog fallback on failed addon requests |
-| Persistent disk cache | UI8.2: bounded anonymous official catalog and public TMDB artwork cache; full account-scoped cache pending |
-| Local library | Existing local files remain playable if compatible; no new downloads |
-| Aurora recognition | UI8.2: explicit project-local Title ID and default.xex output; hardware scanning pending |
-| Subtitles and additional audio codecs | Planned |
+- Select a title with **A**, then open its episodes or sources with **A** again.
+- For a series, use **LB/RB** to change season and **A** to select an episode.
+- In the source list, **A** plays, **X** refreshes and **B** goes back.
+- During playback, **A/Start** pauses/resumes, **Left/Right** seeks 10 seconds
+  when available, and **B** stops playback.
+- Watch at least 10 seconds with a known duration to create local progress.
+  Progress is saved periodically and when leaving playback. Titles at 95%
+  completion leave the unfinished list. Use **Y on Details** to start over.
+- Manage providers in **Settings > Media > Add-ons**. Only enabled, user-installed
+  stream providers are queried; no Torrentio or Brazuca provider is bundled.
+- Change UI language in **Settings > Appearance > Language**.
 
-**Development snapshot (UI8.2, December 1, 2026):** experimental code updates for catalog latency, playback buffering, local downloads and Aurora recognition. No new binary release or hardware validation yet.
+## What still needs fixing and testing
 
-## Download and install
+These are open tasks, not completed guarantees. See the
+[staged console checklist](docs/UI85-HARDWARE-ACCEPTANCE.md) for the next test run.
 
-1. Download the available `NUVIO.xex` from [Releases](https://github.com/heltindev/NuvioXbox360/releases).
-2. For UI8.4 source builds, copy only the generated `NUVIO.xex` (rename to `default.xex` on the Xbox if required for Aurora scanning) to a writable folder such as `Hdd1:\Apps\Nuvio\`. Add the parent Apps folder to Aurora > Content > Manage Paths and rescan; choose the Homebrew/Applications filter. Older releases can still be launched manually through XeXMenu.
-3. Sign in through the official QR flow and select a profile.
+- [ ] Confirm the UI8.5 fixes on physical Xbox hardware: disabled providers,
+  real Brazuca links, profile photos, seasons, resume and language persistence.
+- [ ] Reduce initial loading time and improve diagnostics/recovery for unavailable
+  peers, missing metadata, slow sources and interrupted connections. A 720p label
+  does not guarantee reachable peers or a compatible codec.
+- [ ] Measure sustained 720p playback, dropped frames, free RAM, A/V synchronization,
+  pause/seek, cancellation and long sessions across local files, HTTP and torrents.
+- [ ] Add pagination for seasons with more than 240 episodes. Current bounds are
+  10,000 metadata episodes, 128 season choices and 240 visible episodes per season.
+- [ ] Add cloud progress synchronization and complete account/profile-scoped
+  persistent catalog caching, cache controls and cold/offline behavior.
+- [ ] Complete accented Portuguese glyphs, remaining UI refinements, subtitles,
+  audio-track handling and profile PIN support.
+- [ ] Investigate native 1080p separately; it is currently unsupported.
 
-Published release marker: `Xbox UI8.1 - 01.12.2026`. Development marker: `Xbox UI8.5 - 01.12.2026`. Homebrew Title ID: `4E560360` (project-local; Aurora detection still requires verification). Prefer H.264/AVC 8-bit SDR up to 720p with AAC stereo for playback. Use only media and torrents you are authorized to access.
+Native playback targets **H.264/AVC 8-bit SDR up to 720p**, preferably AAC stereo.
+Known higher-resolution, HEVC/x265, 10-bit, AV1, VP9, HDR and DRM sources are hidden;
+unknown formats are checked at playback. Unreachable peers and unsupported
+protocols can still cause failure. No native 1080p/4K playback is claimed.
+The app is streaming-only: there is no movie download queue. Existing compatible
+local videos remain readable.
 
-## Development checklist
+## Validation and source
 
-Checked items describe completed implementation or explicitly reported validation, not a guarantee of stability. Items marked **local** are present in the development workspace and are not necessarily available in the published release or public source.
+Core/navigation/language tests, mocked cloud/authentication tests and controlled
+native torrent tests passed. The VS2010/XDK Release Xbox 360 build passed the
+linked opcode audit: **2,028,288 instruction words, zero forbidden hits**.
+These checks do not establish UI8.5 console performance or provider availability.
 
-### P0 — Playback stability and validation
+- [Implementation and limits](docs/UI85-IMPLEMENTATION.md)
+- [Build validation and executable SHA-256](docs/UI85-VALIDATION.json)
+- [Physical-console acceptance checklist](docs/UI85-HARDWARE-ACCEPTANCE.md)
+- [Open playback issue #4](https://github.com/heltindev/NuvioXbox360/issues/4)
+- [Roadmap](ROADMAP.md) · [Development/build instructions](docs/DEVELOPMENT.md)
 
-- [x] Increase bounded compressed-video/audio queues and PCM buffers; add torrent startup preroll and bounded rebuffering after audio starvation (UI8.2).
-- [x] Prevent repeated seeks while buffering (UI8.2).
-- [ ] Verify whether buffering changes reduce 720p stalls and dropped frames on Xbox hardware. Low-throughput or unavailable peers can still fail.
+The release includes an Xbox package, corresponding source archive and
+`SHA256SUMS.txt`. The Xbox ZIP has only one executable under `Nuvio/` and contains
+no personal session, provider configuration, logs, caches or XDK files.
 
-- [x] Initial 720p playback on physical Xbox 360 (maintainer report).
-- [x] Preserve the previous local executable before experimental changes.
-- [x] Build the updated local Xbox 360 XEX successfully (December 1, 2026).
-- [x] Pass native core tests, including new source-tier tests; executable audit: zero forbidden opcode hits.
-- [ ] Retest 480p/720p H.264 8-bit SDR with AAC using authorized local files, HTTP and torrents.
-- [ ] Diagnose the reported ~11% dropped frames, measure RAM usage and validate A/V synchronization.
-- [ ] Validate long sessions, pause, seeking, cancellation, network recovery and repeatability.
-- [ ] Test the new experimental XEX on physical hardware and synchronize reviewed source changes before publishing a new release.
+Build from the corresponding source using **Visual Studio 2010 and Xbox 360 XDK**:
+run `VisualStudio2010/BUILD-RELEASE.cmd`. Output is
+`VisualStudio2010/Release/NUVIO.xex`. Packaging:
+`python tools/prepare_release.py`.
 
-### P1 - Streaming-only policy (UI8.4)
-
-- [x] Query enabled, user-installed streaming add-ons only.
-- [x] Remove movie download queue and file writer.
-- [x] Keep existing local videos without deleting user files.
-- [ ] Verify streaming stability on physical hardware.
-
-### P1 — Source compatibility and conversion
-
-- [x] Hide known HEVC/H.265/x265 and 10-bit sources using available title and structured metadata (local).
-- [x] Hide known AV1, VP9, HDR and DRM sources from the default source list (local).
-- [x] Hide known resolutions above 720p from the source list (UI8.4).
-- [x] Add core tests for resolution tiers and incompatible formats (local).
-- [ ] Verify actual codec, bit depth and resolution at runtime; test missing or misleading metadata.
-- [ ] Integrate optional [PC conversion](docs/TRANSCODING.md) to H.264 8-bit SDR 720p/AAC with clear status and local-file playback.
-- [ ] Investigate native 1080p performance in a separate experimental build. No native 4K playback claim.
-
-### P1 — Nuvio-style interface
-
-- [x] Existing QR sign-in, profile selection, home, catalog, search, details and settings flows.
-- [x] Initial login/QR panel and settings card refinements based on Nuvio theme references (local).
-- [ ] Complete shared theme tokens, typography, spacing, focus indicators and reusable components.
-- [ ] Finish redesign of login/QR, profile selection, home/sidebar, catalog, search/keyboard, details and source selection.
-- [ ] Finish player and all settings categories.
-- [ ] Validate controller navigation, safe areas, readability and visual consistency on a physical Xbox.
-
-### P1 — Catalog and artwork cache
-
-- [x] Reduce home catalog page size from eight to four categories; avoid clearing caches when cloud add-ons are unchanged.
-- [x] Store anonymous official catalog rails (2-hour TTL) and public TMDB artwork (24-hour TTL) in bounded on-disk cache slots (UI8.2).
-- [x] Explicit home refresh bypasses catalog freshness; private add-on URLs, credentials and search terms are excluded from disk cache.
-- [ ] Measure cold/warm startup time on hardware and complete per-account disk cache, background refresh and clear-cache settings.
-
-- [x] Existing in-memory catalog and image caches.
-- [x] Extend cache freshness from five to 30 minutes and catalog capacity from three to six entries (local).
-- [x] Reuse matching stale RAM catalog data if addon catalog requests fail (local).
-- [ ] Extend the bounded public disk cache to an explicitly account/profile-scoped catalog cache.
-- [ ] Show cached catalog immediately after restart and refresh in the background without clearing the visible catalog.
-- [ ] Scope disk cache by account/profile/add-on configuration and query; exclude credentials and private URLs.
-- [ ] Implement disk limits, eviction, atomic writes, corruption recovery, manual refresh and clear-cache settings.
-- [ ] Test cold startup, offline behavior, profile changes and invalidation.
-
-### P2 — Additional media and system features
-
-- [x] Generate `NUVIO.xex` with project-local Title ID `4E560360` for Aurora scanning.
-- [ ] Verify Aurora Homebrew/Applications recognition and display name/cover on real hardware.
-
-- [ ] Complete subtitles and audio-track selection/validation.
-- [ ] Investigate GPU-assisted H.264 decoding.
-- [ ] Evaluate Vorbis/Opus, TLS 1.3 and PIN support.
-
-Local reference materials are organized under `REFERENCIANUVIO/` (not distributed). Desktop design is a visual reference, not an instruction to publish recovered proprietary code. See [roadmap](ROADMAP.md), [detailed checklist](docs/CHECKLIST.md), [known issues](docs/KNOWN_ISSUES.md), [playback follow-up](docs/PLAYBACK-FOLLOWUP.md), [desktop audit](docs/DESKTOP-REVERSE-ENGINEERING.md) and [issue #4](https://github.com/heltindev/NuvioXbox360/issues/4).
-
-## Build
-
-Requires **Visual Studio 2010 and Xbox 360 XDK**. Run `VisualStudio2010/BUILD-RELEASE.cmd`; output: `VisualStudio2010/Release/NUVIO.xex` (the only deployment executable). See [development](docs/DEVELOPMENT.md).
-
-Independent, unofficial project. Includes GPL components; see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+Local `REFERENCIANUVIO/` materials guide independent implementation and are not
+distributed. The combined player contains GPL components; corresponding source
+and notices are supplied. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+Independent, unofficial project; not affiliated with Microsoft or NuvioMedia.

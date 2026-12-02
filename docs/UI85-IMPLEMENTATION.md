@@ -84,7 +84,7 @@ persistence; production session behavior is unchanged.
 The Xbox XDK Release build runs the linked executable opcode audit. These checks
 do not measure real provider availability, console image latency, controller
 rendering, A/V sync or sustained playback. Use
-[the staged hardware checklist](UI85-HARDWARE-ACCEPTANCE.md) before a binary release.
+[the staged hardware checklist](UI85-HARDWARE-ACCEPTANCE.md) before a stable release. Alpha.4 is an experimental pre-release with console acceptance pending.
 
 References were inspected locally for season/resource models, continue-watching
 presentation and theme behavior. Implementation is original C++; private
