@@ -1,5 +1,17 @@
 # NUVIO for Xbox 360
 
+## UI8.6 testing build
+
+The current published experimental release below is alpha.4/UI8.5. The new UI8.6
+source and local test package address the reported regressions: landscape Continue
+Watching, shuffled movie hero, separate add-on groups, stricter H.264/720p hints,
+failed-source suppression, larger verified torrent/packet buffers, timestamp-based
+buffer progress, catalog title/resolution in the player, and a dimmed Home loader.
+
+Host checks and XDK build passed; this build needs a new console test. See
+[changes and limits](docs/UI86-CHANGES.md) and [validation](docs/UI86-VALIDATION.json).
+Unknown source formats are hidden; peer availability cannot be guaranteed.
+
 Experimental, unofficial native media client for Xbox 360 RGH/JTAG.
 
 **Current experimental release: v0.1.0-alpha.4 / Xbox UI8.5.**

@@ -101,13 +101,24 @@ int main() {
     assert(Image("https://images.test/wide-avatar.pgm",128,128,true).size()==8+128*128*4);
     Rows();
     Reply("/stream/movie/tmdb%3A42.json?config=a%2Fb",200,
-        "{\"streams\":[{\"name\":\"Provider\",\"title\":\"720p\",\"url\":\"https://video.test/private-key.mp4\"},{\"name\":\"Hidden1080\",\"title\":\"1080p H264\",\"infoHash\":\"0123456789012345678901234567890123456789\"},{\"name\":\"Hidden4K\",\"title\":\"4K AVC\",\"url\":\"https://video.test/4k.mp4\"},{\"name\":\"HiddenHEVC\",\"title\":\"720p x265\",\"url\":\"https://video.test/hevc.mp4\"}]}");
+        "{\"streams\":[{\"name\":\"Provider\",\"title\":\"720p H264\",\"url\":\"https://video.test/private-key.mp4\"},{\"name\":\"Hidden1080\",\"title\":\"1080p H264\",\"infoHash\":\"0123456789012345678901234567890123456789\"},{\"name\":\"Hidden4K\",\"title\":\"4K AVC\",\"url\":\"https://video.test/4k.mp4\"},{\"name\":\"HiddenHEVC\",\"title\":\"720p x265\",\"url\":\"https://video.test/hevc.mp4\"}]}");
     const std::string sources=Sources("tmdb:42",-1);
     assert(sources.find("Provider")!=std::string::npos && sources.find("private-key")==std::string::npos);
     assert(s_sources.size()==1&&sources.find("Hidden1080")==std::string::npos&&sources.find("Hidden4K")==std::string::npos&&sources.find("HiddenHEVC")==std::string::npos);
+    picojson::object strictHint;
+    strictHint["name"]=picojson::value("720p");assert(!ExplicitCompatibleHints(picojson::value(strictHint)));
+    strictHint["name"]=picojson::value("H264 720p");assert(ExplicitCompatibleHints(picojson::value(strictHint)));
+    strictHint["name"]=picojson::value("H264 1080p");assert(!ExplicitCompatibleHints(picojson::value(strictHint)));
+    strictHint["name"]=picojson::value("H264");strictHint["resolution"]=picojson::value(720.0);assert(ExplicitCompatibleHints(picojson::value(strictHint)));
+    strictHint["height"]=picojson::value(1080.0);assert(!ExplicitCompatibleHints(picojson::value(strictHint)));
     NuvioPlaybackSource playable;
     assert(NuvioNativePlaybackSource(0,&playable));
     assert(playable.url=="https://video.test/private-key.mp4" && playable.headers.empty());
+    NuvioNativeRejectSource(0);Rows();
+    picojson::object failedStream;failedStream["name"]=picojson::value("H264 720p");failedStream["url"]=picojson::value("https://video.test/private-key.mp4");
+    picojson::array failedItems;failedItems.push_back(picojson::value(failedStream));picojson::object failedReply;failedReply["streams"]=picojson::value(failedItems);
+    Reply("/stream/movie/tmdb%3A42.json?config=a%2Fb",200,picojson::value(failedReply).serialize().c_str());
+    assert(Sources("tmdb:42",-1)=="#sources\n"&&s_sources.empty());
     // Honor provider headers without allowing a second HTTP request to be injected.
     picojson::value hdr;
     assert(Parse("{\"url\":\"https://video.test/a.mp4\",\"behaviorHints\":{\"proxyHeaders\":{\"request\":"
@@ -284,16 +295,17 @@ int main() {
     Art video;video.id="tt-fair";video.kind="movie";video.title="Fixture";video.base=kDefaultCatalog;s_art.push_back(video);
     const char *twoProviders="[{\"url\":\"https://first.test\",\"name\":\"Torrentio\",\"enabled\":true},{\"url\":\"https://second.test\",\"name\":\"Brazuca\",\"enabled\":true}]";
     picojson::array manyStreams;
-    for(int i=0;i<70;++i){picojson::object st;st["name"]=picojson::value("720p first");st["url"]=picojson::value("https://video.test/first.mp4");manyStreams.push_back(picojson::value(st));}
+    for(int i=0;i<70;++i){picojson::object st;st["name"]=picojson::value("720p H264 first");st["url"]=picojson::value("https://video.test/first.mp4");manyStreams.push_back(picojson::value(st));}
     picojson::object manyReply;manyReply["streams"]=picojson::value(manyStreams);
     Reply("/rest/v1/addons?",200,twoProviders);
     Reply("first.test/stream/",200,picojson::value(manyReply).serialize().c_str());
-    Reply("second.test/stream/",200,"{\"streams\":[{\"name\":\"720p second\",\"url\":\"https://video.test/second.mp4\"}]}");
+    Reply("second.test/stream/",200,"{\"streams\":[{\"name\":\"720p H264 second\",\"url\":\"https://video.test/second.mp4\"}]}");
     std::string fair=Sources("tt-fair",-1);
     assert(s_sources.size()==64&&fair.find("Brazuca")!=std::string::npos);
-    assert(AsString(Field(s_sources[1],"url"))=="https://video.test/second.mp4");
+    assert(AsString(Field(s_sources[63],"url"))=="https://video.test/second.mp4");
+    assert(fair.find("#provider\tTorrentio\n")<fair.find("#provider\tBrazuca\n"));
     Reply("/rest/v1/addons?",200,"[{\"url\":\"https://first.test\",\"enabled\":false},{\"url\":\"https://second.test\",\"name\":\"Brazuca\",\"enabled\":true}]");
-    Reply("second.test/stream/",200,"{\"streams\":[{\"name\":\"720p second\",\"url\":\"https://video.test/second.mp4\"}]}");
+    Reply("second.test/stream/",200,"{\"streams\":[{\"name\":\"720p H264 second\",\"url\":\"https://video.test/second.mp4\"}]}");
     assert(Sources("tt-fair",-1).find("Torrentio")==std::string::npos&&s_sources.size()==1);
     Reply("/rest/v1/addons?",503,"{}");
     assert(Sources("tt-fair",-1).empty()&&s_sources.empty());

@@ -59,7 +59,7 @@ private:
     IDirect3DTexture9 *m_font;
     IDirect3DTexture9 *m_logo;
     IDirect3DTexture9 *m_backdrop;
-    enum { POSTER_CACHE_SIZE = 12 };
+    enum { POSTER_CACHE_SIZE = 24 };
     IDirect3DTexture9 *m_posters[POSTER_CACHE_SIZE];
     int m_posterIds[POSTER_CACHE_SIZE];
     unsigned m_posterAge[POSTER_CACHE_SIZE], m_cacheClock;

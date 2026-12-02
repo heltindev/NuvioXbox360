@@ -223,3 +223,13 @@
 {"Rebuffering torrent - waiting for data...","Recarregando buffer - aguardando dados..."},
 {"Unsupported format on Xbox 360; choose a compatible 720p video.","Formato nao suportado no Xbox 360; escolha video 720p compativel."},
 {"This add-on did not return a compatible HTTP video source.","Esse addon nao retornou uma fonte de video HTTP compativel."},
+
+{"%dh %dm left","Faltam %dh %dm"},
+{"Buffer target, not full video download.","Meta do buffer, nao o download completo."},
+{"Compatible candidates up to 720p - Availability checked at playback","Fontes candidatas ate 720p - Disponibilidade testada ao abrir"},
+{"A: Watch    LB/RB: Add-on    X: Refresh    B: Back","A: Assistir    LB/RB: Add-on    X: Atualizar    B: Voltar"},
+
+{"Buffered %.1f / %.1f seconds","Buffer: %.1f / %.1f segundos"},
+{"Source is too slow to fill the playback buffer. Choose another source.","Fonte lenta demais para preencher o buffer. Escolha outra fonte."},
+
+{"H.264 up to 720p - Unknown or recently failed sources are hidden.","H.264 ate 720p - Formatos desconhecidos ou fontes com falha recente ficam ocultos."},

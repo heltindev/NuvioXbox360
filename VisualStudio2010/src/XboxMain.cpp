@@ -172,6 +172,36 @@ static PreviewUi g_preview = { "", "", "", "" };
 static int g_previewIndex = -1;
 static int g_previewFocusIndex = -1;
 static DWORD g_previewFocusAt = 0;
+static DWORD g_heroAdvanceAt=0;
+static int g_watchPercent[NUVIO_MAX_CATALOG_ITEMS]={0},g_watchRemaining[NUVIO_MAX_CATALOG_ITEMS]={0};
+static bool FeaturedRail(const NuvioCatalog &catalog,int row) {
+    return row>=0&&row<catalog.railCount&&!std::strcmp(catalog.rails[row].name,"Featured");
+}
+static bool WatchRail(const NuvioCatalog &catalog,int row) {
+    return row>=0&&row<catalog.railCount&&!std::strcmp(catalog.rails[row].name,"Continue Watching");
+}
+static void AddFeaturedRail(NuvioCatalog &catalog) {
+    if(catalog.railCount>=NUVIO_MAX_RAILS||catalog.count>=NUVIO_MAX_CATALOG_ITEMS)return;
+    int movies[NUVIO_MAX_CATALOG_ITEMS],n=0;
+    for(int r=0;r<catalog.railCount;++r)if(!WatchRail(catalog,r))
+        for(int i=catalog.rails[r].start;i<catalog.rails[r].start+catalog.rails[r].count&&i<catalog.count;++i) {
+            if(catalog.items[i].type!='M')continue;
+            bool duplicate=false;for(int j=0;j<n;++j)if(!std::strcmp(catalog.items[i].imdbId,catalog.items[movies[j]].imdbId)){duplicate=true;break;}
+            if(!duplicate)movies[n++]=i;
+        }
+    if(!n)return;
+    const int start=catalog.count,limit=(std::min)(8,(std::min)(n,NUVIO_MAX_CATALOG_ITEMS-catalog.count));
+    unsigned seed=GetTickCount();
+    for(int i=0;i<limit;++i) {
+        seed=seed*1664525u+1013904223u;int j=i+(int)(seed%(n-i));
+        int t=movies[i];movies[i]=movies[j];movies[j]=t;
+        catalog.items[catalog.count++]=catalog.items[movies[i]];
+    }
+    for(int i=catalog.railCount;i>0;--i)catalog.rails[i]=catalog.rails[i-1];
+    ++catalog.railCount;NuvioCatalogRail &rail=catalog.rails[0];
+    std::strcpy(rail.name,"Featured");rail.start=start;rail.count=limit;
+    g_heroAdvanceAt=GetTickCount();
+}
 
 // Official Nuvio device-code sign-in; generated and polled natively on Xbox.
 // QR code max modules: version 40 = 177 modules, but we cap at 80 for display.
@@ -691,6 +721,34 @@ static void DrawWrapped(NuvioGraphics &g,float x,float y,float size,const char *
         text+=n;while(*text==' '||*text=='\n')++text;y+=size*1.3f;
     }
 }
+static void DrawSpinner(NuvioGraphics &g,float cx,float cy,float radius) {
+    const int phase=(GetTickCount()/90)%12;
+    for(int i=0;i<12;++i) {
+        const float angle=(float)i*6.2831853f/12;
+        const int alpha=45+((i-phase+12)%12)*18;
+        g.Circle(cx+std::cos(angle)*radius,cy+std::sin(angle)*radius,4,Color(255,255,255,alpha));
+    }
+}
+static void DrawWatchCard(NuvioGraphics &g,const NuvioCatalog &catalog,int index,float x,float y,bool focused) {
+    const float w=322,h=181;
+    if(focused)g.RoundedRect(x-3,y-3,w+6,h+6,13,TEXT_WHITE);
+    g.RoundedRect(x,y,w,h,10,Color(29,29,29));
+    if(g.HasPoster(index))g.PosterRounded(index,x,y,w,h,10,BG_DARK);
+    else g.Logo(x+140,y+65,42);
+    for(int i=0;i<12;++i)g.Rect(x+3,y+h-72+i*5.7f,w-6,6,Color(0,0,0,20+i*17));
+    g.Text(x+10,y+h-30,18,catalog.items[index].title,TEXT_WHITE,w-20);
+    {
+        int progress=g_watchPercent[index],remain=g_watchRemaining[index];
+        if(remain>0) {
+            char text[48];std::sprintf(text,NuvioTranslate("%dh %dm left"),remain/3600,(remain/60)%60);
+            const float bw=g.MeasureText(15,text)+20;
+            g.RoundedRect(x+w-bw-9,y+9,bw,28,5,Color(10,10,10,220));
+            g.Text(x+w-bw+1,y+15,15,text,TEXT_WHITE);
+        }
+        g.Rect(x+10,y+h-8,w-20,3,Color(100,100,100));
+        if(progress>0)g.Rect(x+10,y+h-8,(w-20)*progress/100.0f,3,TEXT_WHITE);
+    }
+}
 static void DrawPosterCard(NuvioGraphics &g,const NuvioCatalog &catalog,int index,
                            float x,float y,bool focused,bool) {
     if(index<0||index>=catalog.count)return;
@@ -713,31 +771,40 @@ static void DrawHeroBanner(NuvioGraphics &g,const NuvioCatalog &catalog,int inde
     if(index<0||index>=catalog.count)return;
     const NuvioCatalogItem &item=catalog.items[index];
     // Large cinematic backdrop with soft left and bottom fades for readable details.
-    if(g.HasBackdrop()&&g_previewIndex==index)g.Backdrop(80,0,1200,625);
-    else g.Rect(80,0,1200,625,Color(17,17,17));
+    if(g.HasBackdrop()&&g_previewIndex==index)g.Backdrop(80,0,1200,465);
+    else g.Rect(80,0,1200,465,Color(17,17,17));
     for(int i=0;i<24;++i)
-        g.Rect(80+i*50.0f,0,50,625,Color(13,13,13,i<18?236-i*13:0));
+        g.Rect(80+i*50.0f,0,50,465,Color(13,13,13,i<18?236-i*13:0));
     for(int i=0;i<24;++i)
-        g.Rect(80,330+i*13.0f,1200,13,Color(13,13,13,12+i*10));
-    g.Text(112,258,54,item.title,TEXT_WHITE,1050);
+        g.Rect(80,225+i*10.0f,1200,10,Color(13,13,13,12+i*10));
+    g.Text(112,145,48,item.title,TEXT_WHITE,1050);
     char meta[160];
     std::sprintf(meta,"%s  |  %d  %s  %s",item.type=='S'?NuvioTranslate("Series"):NuvioTranslate("Movie"),item.year,
         g_previewIndex==index?g_preview.runtime:"",g_previewIndex==index?g_preview.genres:"");
-    g.Text(112,335,19,meta,TEXT_WHITE,1050);
-    if(g_previewIndex==index)DrawWrapped(g,112,385,19,g_preview.description,78,3);
-    g.RoundedRect(112,508,166,43,22,TEXT_WHITE);
-    g.Text(131,518,19,NuvioTranslate("View details"),BG_DARK);
+    g.Text(112,210,19,meta,TEXT_WHITE,1050);
+    if(g_previewIndex==index)DrawWrapped(g,112,255,19,g_preview.description,65,3);
+    g.RoundedRect(112,365,166,43,22,TEXT_WHITE);
+    g.Text(131,375,19,NuvioTranslate("View details"),BG_DARK);
     // A few restrained indicators echo the original featured-content carousel.
-    for(int i=0;i<7;++i) {
-        if(i==0)g.RoundedRect(1082+i*23.0f,558,28,7,4,TEXT_WHITE);
-        else g.Circle(1095+i*23.0f,561,4,Color(221,221,221));
+    const int dots=FeaturedRail(catalog,0)?catalog.rails[0].count:1;
+    for(int i=0;i<dots;++i) {
+        const float x=1240-(dots-i)*20.0f;
+        if(FeaturedRail(catalog,0)&&index==catalog.rails[0].start+i)g.RoundedRect(x-7,429,14,6,3,TEXT_WHITE);
+        else g.Circle(x,432,3,Color(221,221,221));
     }
 }
 
 // ============ ROW SECTION ============
 static void DrawRowSection(NuvioGraphics &g, const NuvioCatalog &catalog, const NuvioState &state,
                           int row, const char *title, int startIdx, int count, float startY) {
-    if(!std::strcmp(title,"Continue Watching"))title=NuvioTranslate("Continue Watching");
+    if(WatchRail(catalog,row)) {
+        g.Text(112,startY-31,22,NuvioTranslate("Continue Watching"),TEXT_WHITE);
+        const int first=state.selectedRow==row?(state.selectedColumn/3)*3:0;
+        for(int i=0;i<3&&first+i<count;++i)
+            DrawWatchCard(g,catalog,startIdx+first+i,112+i*342.0f,startY,
+                !state.sidebarFocused&&state.selectedRow==row&&state.selectedColumn==first+i);
+        return;
+    }
     const float startX = 112;
     const float cardW = 180;
     const float gap = 20;
@@ -770,18 +837,25 @@ static void DrawHomeScreen(NuvioGraphics &g,const NuvioState &state,const NuvioC
     }
     const int row=state.selectedRow<catalog.railCount?state.selectedRow:0;
     const NuvioCatalogRail &rail=catalog.rails[row];
-    const int hero=NuvioCatalogIndexForRow(&catalog,row,state.selectedColumn);
-    if(row==0)DrawHeroBanner(g,catalog,hero);
-    else g.Text(112,32,30,NuvioTranslate("Home"),TEXT_WHITE);
-    DrawRowSection(g,catalog,state,row,rail.name,rail.start,rail.count,row==0?650:115);
-    if(row>0&&row+1<catalog.railCount) {
-        const NuvioCatalogRail &next=catalog.rails[row+1];
-        DrawRowSection(g,catalog,state,row+1,next.name,next.start,next.count,455);
+    if(FeaturedRail(catalog,row)) {
+        DrawHeroBanner(g,catalog,NuvioCatalogIndexForRow(&catalog,row,state.selectedColumn));
+        if(row+1<catalog.railCount) {
+            const NuvioCatalogRail &next=catalog.rails[row+1];
+            DrawRowSection(g,catalog,state,row+1,next.name,next.start,next.count,515);
+        }
+    } else {
+        g.Text(112,32,30,NuvioTranslate("Home"),TEXT_WHITE);
+        DrawRowSection(g,catalog,state,row,rail.name,rail.start,rail.count,115);
+        if(row+1<catalog.railCount) {
+            const NuvioCatalogRail &next=catalog.rails[row+1];
+            DrawRowSection(g,catalog,state,row+1,next.name,next.start,next.count,WatchRail(catalog,row)?360:455);
+        }
     }
     DrawStatusLine(g,680);
 }
 static int DiscoverItem(const NuvioState &state,const NuvioCatalog &catalog,int ordinal) {
     for(int i=0;i<catalog.count;++i) {
+        if(FeaturedRail(catalog,0)&&i>=catalog.rails[0].start&&i<catalog.rails[0].start+catalog.rails[0].count)continue;
         if(state.catalogMode==NUVIO_CATALOG_TRENDING && catalog.items[i].type!='M')continue;
         if(state.catalogMode==NUVIO_CATALOG_POPULAR && catalog.items[i].type!='S')continue;
         if(ordinal--==0)return i;
@@ -1002,7 +1076,7 @@ static void DrawSettingsScreen(NuvioGraphics &g, const NuvioState &state, bool o
     g.Logo(740,435,26);
     g.Text(772,436,23,"NUVIO",TEXT_WHITE);
     g.Text(665,481,15,NuvioTranslate("Nuvio for Xbox 360"),TEXT_DIM);
-    g.Text(655,506,14,"Xbox UI8.5 - 01.12.2026 | streams",TEXT_DIM);
+    g.Text(655,506,14,"Xbox UI8.6 - 02.12.2026 | streams",TEXT_DIM);
     DrawStatusLine(g,645);
     DrawControllerFooter(g,328,685,NuvioTranslate("A: Open    B: Back    Y: Account"));
 }
@@ -1156,6 +1230,15 @@ static int g_sourceCount = 0, g_sourceCursor = 0, g_sourceEpisode = -1;
 static int g_season=-1,g_seasons[128],g_seasonCount=0;
 static bool g_episodePicker = false;
 static char g_sourceId[128];
+static char g_sourceProviders[64][64];
+static int g_sourceGroup[240],g_sourceGroupCount=0;
+static std::string g_episodeTitle;
+static void MoveProvider(int direction) {
+    if(!g_sourceCount)return;
+    int group=g_sourceGroup[g_sourceCursor]+direction;
+    if(group<0||group>=g_sourceGroupCount)return;
+    for(int i=0;i<g_sourceCount;++i)if(g_sourceGroup[i]==group){g_sourceCursor=i;return;}
+}
 static bool ReadSourceRows(const char *path,bool episodes) {
     g_sourceError[0]=0;
     g_sourceCount=g_sourceCursor=0;g_episodePicker=episodes;
@@ -1298,12 +1381,28 @@ static int SourceTransport(int row) {
     return flag;
 }
 static void ResetSourceTransports() {std::memset(g_sourceTransport,0,sizeof(g_sourceTransport));}
+static void RemoveUnavailableRow(int row) {
+    if(row<0||row>=g_sourceCount)return;
+    const int oldGroup=g_sourceGroup[row];
+    for(int i=row;i+1<g_sourceCount;++i){
+        CopyField(g_sourceRows[i],160,g_sourceRows[i+1]);g_sourceMap[i]=g_sourceMap[i+1];
+        g_sourceGroup[i]=g_sourceGroup[i+1];g_sourceTransport[i]=g_sourceTransport[i+1];g_sourceFailed[i]=g_sourceFailed[i+1];
+    }
+    --g_sourceCount;bool remains=false;
+    for(int i=0;i<g_sourceCount;++i)if(g_sourceGroup[i]==oldGroup)remains=true;
+    if(!remains){
+        for(int i=oldGroup;i+1<g_sourceGroupCount;++i)CopyField(g_sourceProviders[i],64,g_sourceProviders[i+1]);
+        --g_sourceGroupCount;
+        for(int i=0;i<g_sourceCount;++i)if(g_sourceGroup[i]>oldGroup)--g_sourceGroup[i];
+    }
+    if(g_sourceCursor>=g_sourceCount)g_sourceCursor=g_sourceCount?g_sourceCount-1:0;
+}
 
 static bool PlaybackFormatError(const std::string &reason) {
     if(reason.find("dados insuficientes")!=std::string::npos||reason.find("Insufficient data")!=std::string::npos)return false;
     return reason.find("Codec")!=std::string::npos||reason.find("codec")!=std::string::npos||
         reason.find("Container")!=std::string::npos||reason.find("container")!=std::string::npos||
-        reason.find("Resolucao")!=std::string::npos||reason.find("Resolution")!=std::string::npos;
+        reason.find("Resolucao")!=std::string::npos||reason.find("Resolution")!=std::string::npos||reason.find("Tamanho de parte do torrent nao suportado")!=std::string::npos;
 }
 static void MarkSourceUnsupported() {
     if(g_sourceCursor<0||g_sourceCursor>=g_sourceCount)return;
@@ -1337,17 +1436,25 @@ static void DrawSourcesScreen(NuvioGraphics &g) {
     if(g_sourceError[0]) {DrawPlaybackError(g,g_sourceError,true);return;}
     g.Rect(0,0,1280,720,Color(13,13,13));
     g.Text(70,35,34,g_episodePicker?NuvioTranslate("Select episode"):NuvioTranslate("Choose a source"),TEXT_WHITE);
-    char count[100];
+    char count[180];
     if(g_episodePicker)std::sprintf(count,NuvioTranslate("Season %d  -  %d episodes  -  LB / RB: Change season"),g_season,g_sourceCount);
     else std::sprintf(count,NuvioTranslate("%d available sources"),g_sourceCount);
     g.Text(72,78,18,count,TEXT_MUTED);
-    const int top=g_sourceCursor>=5?g_sourceCursor-4:0;
+    int top=g_sourceCursor>=5?g_sourceCursor-4:0,end=g_sourceCount;
+    if(!g_episodePicker&&g_sourceCount) {
+        const int group=g_sourceGroup[g_sourceCursor];int first=g_sourceCursor;end=g_sourceCursor+1;
+        while(first>0&&g_sourceGroup[first-1]==group)--first;
+        while(end<g_sourceCount&&g_sourceGroup[end]==group)++end;
+        if(top<first)top=first;
+        std::sprintf(count,"%s  |  %d/%d  |  %d sources  |  LB / RB",g_sourceProviders[group],group+1,g_sourceGroupCount,end-first);
+        g.Rect(70,76,1140,28,BG_DARK);g.Text(72,78,18,count,TEXT_WHITE,1140);
+    }
     if(!g_sourceCount) {
         g.RoundedRect(70,135,1140,150,18,Color(34,34,34));
         DrawCentered(g,640,175,24,g_artThread?NuvioTranslate("Loading sources..."):NuvioTranslate("No sources available"),TEXT_WHITE);
         DrawCentered(g,640,221,18,g_artThread?NuvioTranslate("Checking your enabled add-ons"):NuvioTranslate("Check your add-ons or press X to refresh"),TEXT_MUTED);
     }
-    for(int n=0;n<5&&top+n<g_sourceCount;++n) {
+    for(int n=0;n<5&&top+n<end;++n) {
         int i=top+n;float y=114+n*87.0f;
         bool focus=i==g_sourceCursor;
         if(focus)g.RoundedRect(68,y-2,1144,83,14,TEXT_WHITE);
@@ -1373,9 +1480,9 @@ static void DrawSourcesScreen(NuvioGraphics &g) {
         g.RoundedRect(975,y+15,216,48,12,play&&focus?TEXT_WHITE:Color(57,57,57));
         DrawCentered(g,1083,y+28,18,primary,play&&focus?BG_DARK:play?TEXT_WHITE:TEXT_MUTED);
     }
-    g.Text(70,562,17,g_episodePicker?NuvioTranslate("Select an episode to view sources"):NuvioTranslate("Streaming up to 720p - Unknown formats are checked at playback"),TEXT_MUTED,1140);
+    g.Text(70,562,17,g_episodePicker?NuvioTranslate("Select an episode to view sources"):NuvioTranslate("Compatible candidates up to 720p - Availability checked at playback"),TEXT_MUTED,1140);
     DrawStatusLine(g,640);
-    DrawControllerFooter(g,70,681,g_episodePicker?NuvioTranslate("A: Select    X: Refresh    B: Back"):NuvioTranslate("A: Watch    X: Refresh    B: Back"));
+    DrawControllerFooter(g,70,681,g_episodePicker?NuvioTranslate("A: Select    X: Refresh    B: Back"):NuvioTranslate("A: Watch    LB/RB: Add-on    X: Refresh    B: Back"));
 }
 
 // Vertical fade built from thin strips (the 2D renderer has no gradient primitive).
@@ -1424,21 +1531,29 @@ static void DrawScreen(NuvioGraphics &g, const NuvioState &state,
             const int percent=g_player->StartupPercent();
             g.RoundedRect(242,258,796,168,19,Color(12,12,12,230));
             g.Text(282,284,28,NuvioTranslate("Preparing video"),TEXT_WHITE);
-            char amount[24];std::sprintf(amount,"%d%%",percent);
-            g.Text(940,286,24,amount,TEXT_WHITE);
+            char amount[40];if(percent>=0){std::sprintf(amount,"%d%%",percent);g.Text(940,286,24,amount,TEXT_WHITE);}
+            else DrawSpinner(g,970,302,14);
             // Desktop player: white fill over a 30% white track while buffering.
             g.RoundedRect(282,344,718,14,7,Color(255,255,255,77));
             if(percent>0)g.RoundedRect(282,344,718.0f*percent/100.0f,14,7,TEXT_WHITE);
             g.Text(282,374,18,status.c_str(),TEXT_MUTED,716);
-            g.Text(282,402,14,NuvioTranslate("Initial buffer; the torrent continues streaming."),TEXT_DIM);
+            if(percent>=0&&percent<100) {
+                char buffered[90];std::sprintf(buffered,NuvioTranslate("Buffered %.1f / %.1f seconds"),g_player->BufferedSeconds(),g_player->BufferTargetSeconds());
+                g.Text(282,402,14,buffered,TEXT_DIM);
+            } else g.Text(282,402,14,NuvioTranslate("Buffer target, not full video download."),TEXT_DIM);
         }
         if(g_player->Failed())g.Text(40,90,18,g_player->Error().c_str(),TEXT_WHITE,1140);
-        if(GetTickCount()-g_playerInputAt<4000||g_player->IsPaused()||g_player->Failed()) {
+        if(loading||GetTickCount()-g_playerInputAt<4000||g_player->IsPaused()||g_player->Failed()) {
             // Same layout as the desktop player: top gradient with the title,
             // bottom gradient with a white timeline over a translucent track.
             DrawFade(g,0,150,170,0);
             DrawFade(g,540,180,0,200);
-            if(!g_playerTitle.empty())g.Text(40,36,28,g_playerTitle.c_str(),TEXT_WHITE,1100);
+            if(!g_playerTitle.empty())g.Text(40,36,28,g_playerTitle.c_str(),TEXT_WHITE,1040);
+            FFPlayer::Stats stats;g_player->GetStats(stats);
+            if(stats.width>0&&stats.height>0) {
+                char resolution[40];std::sprintf(resolution,"%dx%d",stats.width,stats.height);
+                g.Text(1240-g.MeasureText(20,resolution),44,20,resolution,TEXT_WHITE);
+            }
             const double position=g_player->Position(),duration=g_player->Duration();
             char now[24],total[24];
             FormatClock(now,sizeof(now),(int)position);
@@ -1501,6 +1616,10 @@ static void DrawScreen(NuvioGraphics &g, const NuvioState &state,
        state.screen==NUVIO_SCREEN_SEARCH||state.screen==NUVIO_SCREEN_SEARCH_RESULTS||
        state.screen==NUVIO_SCREEN_LIBRARY||state.screen==NUVIO_SCREEN_SETTINGS||
        state.screen==NUVIO_SCREEN_ACCOUNT)DrawSidebar(g,state);
+    if(state.screen==NUVIO_SCREEN_HOME&&g_catalogLoading) {
+        g.Rect(0,0,1280,720,Color(0,0,0,175));g.Logo(625,325,30);DrawSpinner(g,640,340,33);
+        DrawCentered(g,640,385,22,NuvioTranslate("Loading catalog..."),TEXT_WHITE);
+    }
     g.End();
 }
 
@@ -1558,7 +1677,7 @@ static void FinishArtwork(NuvioGraphics &gui,const NuvioState &app) {
             if(g_artKind==6)g_seasonCount=0;
             int resume=-1;
             ResetSourceTransports();std::memset(g_sourceFailed,0,sizeof(g_sourceFailed));
-            int rawIndex=0,hiddenCount=0;
+            int rawIndex=0,hiddenCount=0,group=-1;g_sourceGroupCount=0;
             char *line=std::strtok((char*)g_artReply.bytes,"\n");
             while(line) {
                 if(g_artKind==6) {
@@ -1566,12 +1685,17 @@ static void FinishArtwork(NuvioGraphics &gui,const NuvioState &app) {
                     if(!std::strncmp(line,"#seasonoption\t",14)&&g_seasonCount<128)g_seasons[g_seasonCount++]=std::atoi(line+14);
                     if(!std::strncmp(line,"#resume\t",8))resume=std::atoi(line+8);
                 }
+                if(g_artKind==5&&!std::strncmp(line,"#provider\t",10)&&g_sourceGroupCount<64) {
+                    group=g_sourceGroupCount++;CopyField(g_sourceProviders[group],64,line+10);
+                }
                 if(line[0]!='#'&&g_sourceCount<240) {
                     const int backendIndex=g_artKind==6?std::atoi(line):rawIndex++;
                     if(g_artKind==6){char *tab=std::strchr(line,'\t');if(tab)line=tab+1;}
                     // 2K/4K/8K sources are hidden from the list (episodes are never filtered).
                     if(g_artKind==5&&SourceTier(line)==TIER_HIDDEN)++hiddenCount;
                     else {
+                        if(g_artKind==5&&group<0){group=0;g_sourceGroupCount=1;CopyField(g_sourceProviders[0],64,"Sources");}
+                        g_sourceGroup[g_sourceCount]=group;
                         g_sourceMap[g_sourceCount]=backendIndex;
                         CopyField(g_sourceRows[g_sourceCount++],160,line);
                     }
@@ -1579,7 +1703,18 @@ static void FinishArtwork(NuvioGraphics &gui,const NuvioState &app) {
                 line=std::strtok(NULL,"\n");
             }
             if(g_artKind==6&&resume>=0)for(int k=0;k<g_sourceCount;++k)if(g_sourceMap[k]==resume)g_sourceCursor=k;
-            if(g_artKind==5)for(int k=0;k<g_sourceCount;++k)SourceTransport(k);
+            if(g_artKind==5) {
+                int write=0,previous=-1,newGroup=-1;
+                for(int k=0;k<g_sourceCount;++k) {
+                    const int transport=SourceTransport(k);
+                    if(transport==4||(transport==3&&!g_p2pEnabled)){++hiddenCount;continue;}
+                    int old=g_sourceGroup[k];
+                    if(old!=previous){previous=old;++newGroup; if(old!=newGroup)CopyField(g_sourceProviders[newGroup],64,g_sourceProviders[old]);}
+                    if(write!=k){CopyField(g_sourceRows[write],160,g_sourceRows[k]);g_sourceMap[write]=g_sourceMap[k];g_sourceTransport[write]=g_sourceTransport[k];}
+                    g_sourceGroup[write++]=newGroup;
+                }
+                g_sourceCount=write;g_sourceGroupCount=newGroup+1;
+            }
             // Start on the first link that plays now (720p/unknown); fall back to the first one listed.
             if(g_artKind==5)
                 for(int k=0;k<g_sourceCount;++k)
@@ -1621,20 +1756,34 @@ static void ScheduleArtwork(NuvioGraphics &gui,const NuvioState &app,const Nuvio
         g_previewFocusIndex=focused;g_previewFocusAt=GetTickCount();g_previewIndex=-1;
         std::memset(&g_preview,0,sizeof(g_preview));gui.ClearBackdrop();
     }
+    if(app.screen==NUVIO_SCREEN_HOME&&FeaturedRail(catalog,app.selectedRow)&&focused>=0) {
+        if(g_previewIndex!=focused&&ArtworkRetry(2,focused)) {
+            std::sprintf(path,"/preview/%s.tsv",catalog.items[focused].imdbId);BeginRenderRequest(2,focused,path,4096);return;
+        }
+        if(g_previewIndex==focused&&!gui.HasBackdrop()&&ArtworkRetry(3,focused)) {
+            std::sprintf(path,"/preview/%s.rgba",catalog.items[focused].imdbId);BeginRenderRequest(3,focused,path,2200000);return;
+        }
+    }
     int visible[12],n=0;
     if(app.screen==NUVIO_SCREEN_DETAILS&&focused>=0)visible[n++]=focused;
     else if(app.screen==NUVIO_SCREEN_DISCOVER) {
         int first=(app.selectedRow/2)*10;
         for(int i=0;i<10;++i){int ix=DiscoverItem(app,catalog,first+i);if(ix>=0)visible[n++]=ix;}
     } else if(app.screen==NUVIO_SCREEN_HOME||app.screen==NUVIO_SCREEN_LIBRARY||app.screen==NUVIO_SCREEN_SEARCH_RESULTS) {
-        int last=app.screen==NUVIO_SCREEN_HOME&&app.selectedRow>0?2:1;
-        for(int r=0;r<last&&n<10;++r)for(int c=0;c<5&&n<10;++c) {
-            int ix=NuvioCatalogIndexForRow(&catalog,app.selectedRow+r,(r?0:(app.selectedColumn/5)*5)+c);
-            if(ix>=0)visible[n++]=ix;
+        int last=app.screen==NUVIO_SCREEN_HOME?2:1;
+        for(int r=0;r<last&&n<10;++r) {
+            int row=app.selectedRow+r;if(FeaturedRail(catalog,row))continue;
+            int cols=WatchRail(catalog,row)?3:5;
+            for(int c=0;c<cols&&n<10;++c) {
+                int ix=NuvioCatalogIndexForRow(&catalog,row,(r?0:(app.selectedColumn/cols)*cols)+c);
+                if(ix>=0)visible[n++]=ix;
+            }
         }
     }
     for(int i=0;i<n;++i)if(std::strncmp(catalog.items[visible[i]].imdbId,"local:",6)!=0&&!gui.HasPoster(visible[i])&&ArtworkRetry(1,visible[i])) {
-        int ix=visible[i];std::sprintf(path,"/poster/%s.rgba",catalog.items[ix].imdbId);
+        int ix=visible[i];bool landscape=false;
+        for(int row=0;row<catalog.railCount;++row)if(WatchRail(catalog,row)&&ix>=catalog.rails[row].start&&ix<catalog.rails[row].start+catalog.rails[row].count)landscape=true;
+        std::sprintf(path,landscape?"/landscape/%s.rgba":"/poster/%s.rgba",catalog.items[ix].imdbId);
         BeginRenderRequest(1,ix,path,300000);return;
     }
     if(focused>=0&&focused<catalog.count&&GetTickCount()-g_previewFocusAt>650&&
@@ -1709,6 +1858,13 @@ static bool FinishCatalog(NuvioGraphics &gui, NuvioState &app, bool &online) {
         (const char*)g_catalogReply.bytes,g_catalogReply.length);
     NuvioHttpFree(&g_catalogReply);
     if (ok) {
+        if(g_requestMode==0&&g_requestPage==0)AddFeaturedRail(g_catalog);
+        std::memset(g_watchPercent,0,sizeof(g_watchPercent));std::memset(g_watchRemaining,0,sizeof(g_watchRemaining));
+        for(int r=0;r<g_catalog.railCount;++r)if(WatchRail(g_catalog,r))
+            for(int i=g_catalog.rails[r].start;i<g_catalog.rails[r].start+g_catalog.rails[r].count&&i<g_catalog.count;++i){
+                g_watchPercent[i]=NuvioNativeResumePercent(g_catalog.items[i].imdbId);
+                g_watchRemaining[i]=NuvioNativeRemainingSeconds(g_catalog.items[i].imdbId);
+            }
         gui.ClearPosters(); gui.ClearBackdrop();
         std::memset(g_artRetryAt,0,sizeof(g_artRetryAt));
         g_previewIndex = g_previewFocusIndex = -1; g_nextPoster = 0;
@@ -1753,7 +1909,7 @@ static void OpenErrorLog() {
         if(!probe)continue;
         std::fclose(probe);
         Log::Open(kLogPaths[i]);
-        Log::Write("NUVIO Xbox UI8.5 - 01.12.2026 | log: %s",kLogPaths[i]);
+        Log::Write("NUVIO Xbox UI8.6 - 02.12.2026 | log: %s",kLogPaths[i]);
         // Extra copies so the log can be pulled with a pen drive or from the hard disk.
         static const char *const kMirrors[]={"usb0:\\errores.txt","usb:\\errores.txt","hdd:\\errores.txt","hdd1:\\errores.txt","e:\\errores.txt"};
         for(int m=0;m<5;++m)
@@ -1955,8 +2111,10 @@ int main() {
             if(g_player->Failed()) {
                 if(bA||bB||bStart) {
                     Log::Write("Player error shown to user: %s",g_player->Error().c_str());
-                    if(!g_localPlaying&&g_sourceCursor>=0&&g_sourceCursor<g_sourceCount)
-                        g_sourceFailed[g_sourceCursor]=PlaybackFormatError(g_player->Error())?2:1;
+                    if(!g_localPlaying&&g_sourceCursor>=0&&g_sourceCursor<g_sourceCount) {
+                        NuvioNativeRejectSource(g_sourceMap[g_sourceCursor]);
+                        RemoveUnavailableRow(g_sourceCursor);
+                    }
                     SetStatus(g_player->Error().c_str());
                     delete g_player;g_player=NULL;g_playingTorrent=false;
                     g_playerReadyAt=0;app.screen=g_localPlaying?NUVIO_SCREEN_LIBRARY:NUVIO_SCREEN_SOURCES;g_localPlaying=false;
@@ -2162,6 +2320,9 @@ int main() {
                 break;
             }
             if (bX && !LoadSourceRows(g_episodePicker,true)) SetStatus(NuvioNativeLastError());
+            if(!g_episodePicker&&(pressed&(XINPUT_GAMEPAD_LEFT_SHOULDER|XINPUT_GAMEPAD_RIGHT_SHOULDER))) {
+                MoveProvider((pressed&XINPUT_GAMEPAD_RIGHT_SHOULDER)?1:-1);break;
+            }
             if(g_episodePicker&&g_seasonCount>1&&(pressed&(XINPUT_GAMEPAD_LEFT_SHOULDER|XINPUT_GAMEPAD_RIGHT_SHOULDER))) {
                 int pos=0;for(int i=0;i<g_seasonCount;++i)if(g_seasons[i]==g_season)pos=i;
                 pos+=(pressed&XINPUT_GAMEPAD_RIGHT_SHOULDER)?1:-1;
@@ -2170,6 +2331,7 @@ int main() {
             }
             if (bA && g_sourceCount) {
                 if (g_episodePicker) {
+                    g_episodeTitle=g_sourceRows[g_sourceCursor];
                     g_sourceEpisode = g_sourceMap[g_sourceCursor];
                     DrawScreen(gui,app,g_catalog,online);
                     if (!LoadSourceRows(false)) SetStatus(NuvioNativeLastError());
@@ -2205,7 +2367,10 @@ int main() {
                             std::vector<std::string> urls;urls.push_back(source.url);
                             std::vector<std::wstring> labels;labels.push_back(L"Nuvio");
                             g_playingTorrent=source.url.find("magnet:?")==0;
-                            g_playerTitle=source.name.substr(0,90);
+                            g_playerTitle="";
+                            for(int i=0;i<g_catalog.count;++i)if(!std::strcmp(g_catalog.items[i].imdbId,g_sourceId)){g_playerTitle=g_catalog.items[i].title;break;}
+                            if(g_playerTitle.empty())g_playerTitle=g_sourceId;
+                            if(g_sourceEpisode>=0&&!g_episodeTitle.empty())g_playerTitle+=" - "+g_episodeTitle;
                             Log::Write("Open source: kind=%s converter=%d extraHeaders=%d",
                                 g_playingTorrent?"magnet":source.url.find("https://")==0?"https":
                                 source.url.find("://")==std::string::npos?"local-file":"http",
@@ -2299,7 +2464,7 @@ int main() {
                 app.selectedCatalogIndex >= 0 && app.selectedCatalogIndex < g_catalog.count) {
                 const NuvioCatalogItem &title = g_catalog.items[app.selectedCatalogIndex];
                 CopyField(g_sourceId,sizeof(g_sourceId),title.imdbId);
-                g_sourceEpisode = -1;
+                g_sourceEpisode = -1;g_episodeTitle.clear();
                 g_season=NuvioNativeResumeSeason(g_sourceId);
                 DrawScreen(gui,app,g_catalog,online);
                 if (LoadSourceRows(title.type == 'S')) app.screen = NUVIO_SCREEN_SOURCES;
@@ -2388,6 +2553,11 @@ int main() {
 
         if(app.screen==NUVIO_SCREEN_SOURCES&&!g_episodePicker&&!g_artThread&&!g_catalogLoading)
             for(int k=0;k<g_sourceCount;++k)if(!g_sourceTransport[k])SourceTransport(k);
+        if(app.screen==NUVIO_SCREEN_HOME&&FeaturedRail(g_catalog,app.selectedRow)&&!app.sidebarFocused&&
+           !g_artThread&&!g_catalogLoading&&GetTickCount()-g_heroAdvanceAt>12000&&GetTickCount()-g_lastInputAt>12000) {
+            app.selectedColumn=(app.selectedColumn+1)%g_catalog.rails[app.selectedRow].count;
+            g_heroAdvanceAt=GetTickCount();
+        }
         if(networkReady&&!g_logoutPending)ScheduleArtwork(gui,app,g_catalog);
         DrawScreen(gui, app, g_catalog, online);
 

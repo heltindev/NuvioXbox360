@@ -42,13 +42,15 @@ public:
 
     void SetSpeedTest( bool on ) { m_speedTest = on; }
     bool IsSeeking() const { return m_seekRequest != 0; }
-    bool IsBuffering() const { return m_active && ( !m_opened || !m_haveFrame || m_seekRequest || m_rebuffering ); }
+    bool IsBuffering() const { return m_active && ( !m_opened || !m_haveFrame || m_seekRequest || m_rebuffering || m_flushing || m_reachingFloor || m_starved ); }
 
     void RenderFrame( const D3DRECT& screen );
 
     std::wstring StatusText() const;
     // Preparation stage (0..100), not the percentage of the full torrent downloaded.
     int StartupPercent() const;
+    double BufferedSeconds() const;
+    double BufferTargetSeconds() const;
 
     // Numbers for the stats-for-nerds overlay.
     struct Stats
@@ -96,6 +98,7 @@ private:
     struct PacketQueue
     {
         std::deque<FgPacket*> items;
+        std::deque<double> times; // timestamps captured by the demux thread, aligned with items
         bool                  eof;
         int                   bytes;
         PacketQueue() : eof( false ), bytes(0) {}
@@ -158,13 +161,14 @@ private:
     IXAudio2MasteringVoice*    m_master;
     IXAudio2SourceVoice*       m_voice;
     int                        m_voiceRate, m_voiceChannels;
-    enum { AUDIO_BUFFERS = 24, AUDIO_BUFFER_BYTES = 192000 * 2 };
+    enum { AUDIO_BUFFERS = 48, AUDIO_BUFFER_BYTES = 192000 * 2 };
     std::vector<BYTE>          m_audioBuf[AUDIO_BUFFERS];
     std::vector<BYTE>          m_silence;   // all zero, looped while sound starts after the picture
     int                        m_audioNext;
     UINT64                     m_samplesAtBase;  // voice SamplesPlayed when m_audioBasePts was queued
     double                     m_audioBasePts;
     volatile LONG              m_audioStarted;
+    volatile LONG              m_starved;
     volatile LONG              m_rebuffering; // audio worker refills queues after starvation
 
     // --- state shared with workers ---
@@ -205,6 +209,8 @@ private:
     bool                       m_hasVideo;
     volatile DWORD             m_lastShowTick;   // when the render thread last showed a new frame
     double                     m_duration;
+    double                     m_videoFps;
+    bool BufferReady() const;
     double                     m_startSeconds;
     double                     m_timeOffset;
 

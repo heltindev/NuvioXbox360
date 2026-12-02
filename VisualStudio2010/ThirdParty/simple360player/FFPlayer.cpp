@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include "FFPlayer.h"
 #include "NuvioTorrent.h"
+#include "NuvioBufferPolicy.h"
+#include <algorithm>
 #if defined(_MSC_VER) && _MSC_VER < 1900
 #define noexcept
 #endif
@@ -18,8 +20,8 @@
 
 namespace
 {
-    const size_t MAX_VIDEO_PACKETS = 120;
-    const size_t MAX_AUDIO_PACKETS = 240;
+    const size_t MAX_VIDEO_PACKETS = NuvioBufferPolicy::VIDEO_PACKETS;
+    const size_t MAX_AUDIO_PACKETS = NuvioBufferPolicy::AUDIO_PACKETS;
     const int    PCM_BYTES         = 192000 * 4;     // room for several decoded audio frames
     const __int64 SKIP_READ_LIMIT  = 512 * 1024;     // forward seeks shorter than this just read
 
@@ -131,9 +133,9 @@ FFPlayer::FFPlayer()
       m_haveFrame( false ), m_frameW( 0 ), m_frameH( 0 ), m_frameColorspace( 0 ), m_frameFullRange( 0 ),
       m_brightness( 0.0f ), m_xaudio( NULL ), m_master( NULL ),
       m_voice( NULL ), m_voiceRate( 0 ), m_voiceChannels( 0 ), m_audioNext( 0 ), m_samplesAtBase( 0 ),
-      m_audioBasePts( 0 ), m_audioStarted( 0 ), m_rebuffering( 0 ), m_quit( 0 ), m_seekRequest( 0 ), m_seekTarget( 0 ),
+      m_audioBasePts( 0 ), m_audioStarted( 0 ), m_starved( 0 ), m_rebuffering( 0 ), m_quit( 0 ), m_seekRequest( 0 ), m_seekTarget( 0 ),
       m_preparingConversion(0), m_flushing( 0 ), m_decodersParked( 0 ), m_current( 0 ), m_stream( NULL ), m_torrent( NULL ), m_subWanted( -1 ), m_subChanged( 0 ), m_file( INVALID_HANDLE_VALUE ), m_streamPos( 0 ),
-      m_streamSize( -1 ), m_media( NULL ), m_hasAudio( false ), m_hasVideo( false ), m_lastShowTick( 0 ), m_duration( 0 ), m_startSeconds( 0 ), m_timeOffset( 0 ),
+      m_streamSize( -1 ), m_media( NULL ), m_hasAudio( false ), m_hasVideo( false ), m_lastShowTick( 0 ), m_duration( 0 ), m_videoFps( 24.0 ), m_startSeconds( 0 ), m_timeOffset( 0 ),
       m_active( false ), m_opened( 0 ), m_ended( 0 ), m_playbackFailure(0), m_paused( false ), m_wallStart( 0 ), m_wallBase( 0 ),
       m_lastPts( 0 ), m_decoded( 0 ), m_dropped( 0 ), m_shown( 0 ), m_catchups( 0 ), m_bytesRead( 0 ), m_skippingB( false ), m_catchLevel( 0 ), m_seekFloor( -1.0 ), m_reachingFloor( 0 ), m_speedTest( false ),
       m_aspect( ASPECT_AUTO ), m_pixelAspect( 1.0 ), m_tvAspect( 16.0f / 9.0f ), m_screenSaverOff( false ), m_connectionLost( 0 ),
@@ -250,7 +252,7 @@ void FFPlayer::Open( const std::vector<std::string>& urls, const std::vector<std
     LeaveCriticalSection( &m_lock );
     m_info.clear();
     m_quit = m_seekRequest = m_flushing = m_decodersParked = 0;
-    m_opened = m_ended = m_audioStarted = m_rebuffering = 0;
+    m_opened = m_ended = m_audioStarted = m_rebuffering = m_starved = 0;
     m_playbackFailure=0;
     m_paused = false;
     m_haveFrame = false;
@@ -573,6 +575,7 @@ bool FFPlayer::OpenMedia( std::string& error )
         }
         if( info.duration > 0 && m_timeOffset == 0 )
             m_duration = info.duration;
+            m_videoFps = info.fps > 0 ? info.fps : 24.0;
         m_hasAudio = info.hasAudio && m_xaudio;
         m_hasVideo = info.hasVideo != 0;
         if( info.pixelAspect > 0.25 && info.pixelAspect < 4.0 )
@@ -619,6 +622,7 @@ void FFPlayer::Push( PacketQueue& q, HANDLE dataEvent, FgPacket* p )
 {
     EnterCriticalSection( &m_lock );
     q.items.push_back( p );
+    q.times.push_back(fg_packet_time(m_media,p));
     q.bytes+=fg_packet_size(p);
     LeaveCriticalSection( &m_lock );
     SetEvent( dataEvent );
@@ -645,6 +649,7 @@ FgPacket* FFPlayer::Pop( PacketQueue& q, HANDLE dataEvent, bool& eof )
         {
             p = q.items.front();
             q.items.pop_front();
+            q.times.pop_front();
             q.bytes-=fg_packet_size(p);
         }
         eof = q.items.empty() && q.eof;
@@ -664,6 +669,7 @@ void FFPlayer::ClearQueue( PacketQueue& q )
     for( size_t i = 0; i < q.items.size(); ++i )
         fg_free_packet( q.items[i] );
     q.items.clear();
+    q.times.clear();
     q.bytes=0;
     q.eof = false;
     LeaveCriticalSection( &m_lock );
@@ -779,7 +785,7 @@ void FFPlayer::DemuxLoop()
         // Back-pressure.
         EnterCriticalSection( &m_lock );
         bool full = m_videoQ.items.size() >= MAX_VIDEO_PACKETS || m_audioQ.items.size() >= MAX_AUDIO_PACKETS ||
-            m_videoQ.bytes>=12*1024*1024 || m_audioQ.bytes>=2*1024*1024;
+            m_videoQ.bytes>=NuvioBufferPolicy::VIDEO_BYTES || m_audioQ.bytes>=NuvioBufferPolicy::AUDIO_BYTES;
         LeaveCriticalSection( &m_lock );
         if( full )
         {
@@ -1011,13 +1017,14 @@ bool FFPlayer::SubmitAudio( const short* pcm, int bytes, double pts, int rate, i
     if(m_torrent&&m_hasVideo&&m_audioStarted&&st.BuffersQueued==0&&!m_paused) {
         InterlockedExchange(&m_rebuffering,1);
         const DWORD start=GetTickCount();
-        while(!m_quit&&!m_flushing&&GetTickCount()-start<3000) {
+        while(!m_quit&&!m_flushing&&GetTickCount()-start<120000) {
             EnterCriticalSection(&m_lock);
-            bool ready=m_videoQ.items.size()>=30||m_videoQ.eof||m_audioQ.eof;
+            bool ready=BufferReady();
             LeaveCriticalSection(&m_lock);
             if(ready)break;
             Sleep(20);
         }
+        if(!m_quit&&!m_flushing&&!BufferReady()){InterlockedCompareExchange(&m_playbackFailure,4,0);return false;}
         InterlockedExchange(&m_rebuffering,0);
         if(m_quit||m_flushing)return false;
     }
@@ -1040,19 +1047,22 @@ bool FFPlayer::SubmitAudio( const short* pcm, int bytes, double pts, int rate, i
         // frame slots to fill before starting the clock.
         // Longer while the video is still decoding its way to a seek target.
         DWORD waitStart = GetTickCount();
+        if(m_torrent&&m_hasVideo)InterlockedExchange(&m_rebuffering,1);
         while( m_hasVideo && !m_quit && !m_flushing && !m_ended &&
-               GetTickCount() - waitStart < ( m_reachingFloor ? 10000u : m_torrent ? 5000u : 2000u ) )
+               GetTickCount() - waitStart < ( m_torrent ? 120000u : m_reachingFloor ? 10000u : 2000u ) )
         {
             int ready = 0;
             for( int i = 0; i < FRAME_COUNT; ++i )
                 ready += m_frames[i].ready ? 1 : 0;
             EnterCriticalSection(&m_lock);
-            bool buffered=!m_torrent||m_videoQ.items.size()>=36||m_videoQ.eof;
+            bool buffered=!m_torrent||BufferReady();
             LeaveCriticalSection(&m_lock);
             if( ready >= FRAME_COUNT - 1 && buffered )
                 break;
             Sleep( 5 );
         }
+        if(m_torrent&&!m_quit&&!m_flushing&&!BufferReady()){InterlockedCompareExchange(&m_playbackFailure,4,0);return false;}
+        InterlockedExchange(&m_rebuffering,0);
         if( m_quit || m_flushing )
             return false;
 
@@ -1146,9 +1156,19 @@ void FFPlayer::Update()
     if( !m_active )
         return;
 
+    // Detect a real starvation even before the audio thread receives its next packet.
+    bool starved=false;
+    if(m_torrent&&m_opened&&m_haveFrame&&!m_ended&&!m_paused&&!m_flushing&&m_audioStarted&&
+        GetTickCount()-m_lastShowTick>500) {
+        EnterCriticalSection(&m_lock);
+        starved=m_videoQ.items.empty()&&m_audioQ.items.empty()&&!m_videoQ.eof;
+        LeaveCriticalSection(&m_lock);
+    }
+    InterlockedExchange(&m_starved,starved?1:0);
     if(m_playbackFailure) {
         m_error=m_playbackFailure==1?"Codec de video: falha na decodificacao. Escolha outro link H.264 ate 720p.":
             m_playbackFailure==2?"Falha ao ler os dados do video. Tente outro link.":
+            m_playbackFailure==4?"Source is too slow to fill the playback buffer. Choose another source.":
             "Falha ao criar threads de reproducao. Tente um video mais leve.";
         Log::Write("Playback failed: %s",m_error.c_str());
         Stop();return;
@@ -1375,25 +1395,31 @@ void FFPlayer::RenderFrame( const D3DRECT& screen )
     m_device->SetPixelShader( NULL );
 }
 
+double FFPlayer::BufferTargetSeconds() const
+{
+    return NuvioBufferPolicy::TargetSeconds(m_audioStarted!=0,m_duration-m_lastPts);
+}
+double FFPlayer::BufferedSeconds() const
+{
+    EnterCriticalSection((CRITICAL_SECTION*)&m_lock);
+    double video=m_videoQ.times.empty()?0:m_videoQ.times.front()<0||m_videoQ.times.back()<m_videoQ.times.front()?-1:NuvioBufferPolicy::Span(m_videoQ.times.front(),m_videoQ.times.back(),1.0/m_videoFps);
+    double audio=m_audioQ.times.empty()?0:m_audioQ.times.front()<0||m_audioQ.times.back()<m_audioQ.times.front()?-1:NuvioBufferPolicy::Span(m_audioQ.times.front(),m_audioQ.times.back(),0.0);
+    LeaveCriticalSection((CRITICAL_SECTION*)&m_lock);
+    return m_hasVideo?(m_hasAudio?(std::min)(video,audio):video):audio;
+}
+bool FFPlayer::BufferReady() const
+{
+    EnterCriticalSection((CRITICAL_SECTION*)&m_lock);
+    const bool capped=m_videoQ.bytes>=NuvioBufferPolicy::VIDEO_BYTES||m_audioQ.bytes>=NuvioBufferPolicy::AUDIO_BYTES||
+        m_videoQ.items.size()>=MAX_VIDEO_PACKETS||m_audioQ.items.size()>=MAX_AUDIO_PACKETS||m_videoQ.eof||m_audioQ.eof;
+    LeaveCriticalSection((CRITICAL_SECTION*)&m_lock);
+    return capped||BufferedSeconds()>=BufferTargetSeconds();
+}
 int FFPlayer::StartupPercent() const
 {
-    if( !m_active ) return 0;
-    if( m_opened && m_haveFrame ) return 100;
-    if( m_ended ) return 0;
-    if( m_opened ) return 95;
-    int progress = m_preparingConversion ? 5 : 10;
-    EnterCriticalSection( (CRITICAL_SECTION*)&m_lock );
-    if( m_torrent ) progress = m_torrent->StartupPercent();
-    LeaveCriticalSection( (CRITICAL_SECTION*)&m_lock );
-
-    // A coarse stage-based startup indicator, never a full-file download meter.
-    // Count demux/probe bytes and cap at 90% until the decoder opens.
-    const __int64 bytes = m_bytesRead;
-    if( bytes > 0 ) {
-        const int sampled = bytes >= 512 * 1024 ? 90 : 50 + (int)(bytes * 40 / (512 * 1024));
-        if( sampled > progress ) progress = sampled;
-    }
-    return progress > 90 ? 90 : progress;
+    const bool measured=m_active&&m_opened&&!m_ended&&!m_seekRequest&&!m_flushing&&!m_reachingFloor;
+    const double seconds=BufferedSeconds();
+    return NuvioBufferPolicy::Percent(seconds,BufferTargetSeconds(),measured&&seconds>=0,measured&&!IsBuffering());
 }
 std::wstring FFPlayer::StatusText() const
 {
@@ -1406,7 +1432,7 @@ std::wstring FFPlayer::StatusText() const
         std::wstring status=m_torrent?Widen(m_torrent->Status()):L"Abrindo video...";
         LeaveCriticalSection((CRITICAL_SECTION*)&m_lock);return status+via;
     }
-    if(m_rebuffering)return L"Rebuffering torrent - waiting for data...";
+    if(m_rebuffering||m_starved)return L"Rebuffering torrent - waiting for data...";
     if( m_seekRequest || ( !m_haveFrame ) )
         return L"Buffering...  " + m_info + via;
     return ( m_paused ? L"Paused  " : L"" ) + FormatTime( Position() ) + L" / " + FormatTime( m_duration ) +
